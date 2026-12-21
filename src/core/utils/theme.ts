@@ -36,6 +36,17 @@ function channelLuminance(byte: number): number {
   return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
 }
 
+function hslLuminance(h: number, s: number, l: number): number {
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const channel = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const c = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return channelLuminance(Math.round(c * 255));
+  };
+
+  return 0.2126 * channel(0) + 0.7152 * channel(8) + 0.0722 * channel(4);
+}
+
 function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   const rn = r / 255;
   const gn = g / 255;
@@ -77,18 +88,21 @@ export function deriveAccentTokens(
   const g = parseInt(value.slice(2, 4), 16);
   const b = parseInt(value.slice(4, 6), 16);
 
-  const [h, s, l] = rgbToHsl(r, g, b);
+  const [h, s, baseL] = rgbToHsl(r, g, b);
   const softS = Math.min(s, 36);
   const softL = resolved === "dark" ? 17 : 90;
 
-  const lum =
-    0.2126 * channelLuminance(r) +
-    0.7152 * channelLuminance(g) +
-    0.0722 * channelLuminance(b);
+  const baseLum = hslLuminance(h, s, baseL);
+  const darkContent = (baseLum + 0.05) / 0.055 > 0.96 / (baseLum + 0.05);
+  const contrastAt = (lightness: number) => {
+    const lum = hslLuminance(h, s, lightness);
+    return darkContent ? (lum + 0.05) / 0.055 : 0.96 / (lum + 0.05);
+  };
 
-  const contrastLight = (0.91 + 0.05) / (lum + 0.05);
-  const contrastDark = (lum + 0.05) / (0.005 + 0.05);
-  const darkContent = contrastDark > contrastLight;
+  // Nudge lightness away from the content text until the pair meets WCAG AA (4.5:1).
+  let l = baseL;
+  while (contrastAt(l) < 4.5) l += darkContent ? 1 : -1;
+
   // Hover moves away from the content text so the hovered pair never loses contrast.
   const focusL = darkContent ? Math.min(l + 8, 92) : Math.max(l - 8, 8);
 

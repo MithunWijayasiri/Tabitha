@@ -69,6 +69,22 @@ describe("deriveAccentTokens", () => {
     expect(dark.accentSoft).toContain("17%");
   });
 
+  it("keeps accent text at 4.5:1 or above for every preset", () => {
+    for (const hex of ["#cf4630", "#e11d48", "#2563eb", "#b8801e"]) {
+      const tokens = deriveAccentTokens(hex, "light")!;
+
+      expect(
+        contrast(tokens.accentContent, tokens.accent),
+        hex,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("leaves accents that already meet 4.5:1 unchanged", () => {
+    expect(deriveAccentTokens("#2563eb", "light")!.accent).toBe("221 83% 53%");
+    expect(deriveAccentTokens("#0e5d51", "dark")!.accent).toBe("171 74% 21%");
+  });
+
   it("moves the hover background away from the content text", () => {
     const presets = [
       "#cf4630",
