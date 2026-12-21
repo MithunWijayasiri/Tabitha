@@ -37,13 +37,17 @@ body:
   - type: dropdown
     id: browser
     attributes:
-      label: Browser
+      label: Browser engine
       options:
-        - Chrome
-        - Firefox
-        - Edge
-        - Opera
-        - Other
+        - Chromium-based
+        - Firefox-based
+    validations:
+      required: true
+  - type: input
+    id: browser-name
+    attributes:
+      label: Browser and version
+      placeholder: "Brave 1.73, LibreWolf 133, Chrome 131"
     validations:
       required: true
   - type: input
