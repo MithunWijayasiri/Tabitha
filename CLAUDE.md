@@ -26,7 +26,7 @@ npm run format       # prettier --write
 
 ## Build
 
-Landing page: `sites/index.html` (design rules `docs/DESIGN.md`), deployed by `.github/workflows/pages.yml` on push to `main`.
+Landing page: `sites/index.html` (design rules `docs/DESIGN.md`), deployed by `.github/workflows/pages.yml` on push to `main` touching `sites/**` or the workflow (other pushes don't redeploy), or via manual `workflow_dispatch`.
 
 Read `docs/BUILD.md` before touching `tools/`, either vite config, or the manifest. Branding lives in `tools/constants.ts`, not the UI.
 
