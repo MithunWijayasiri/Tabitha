@@ -1,4 +1,4 @@
-import type { SortMethod, SessionSummary } from "@/core/types";
+import type { BrowserTab, SortMethod, SessionSummary } from "@/core/types";
 
 export function sortSessions(
   sortMethod: SortMethod,
@@ -44,4 +44,28 @@ export function filterTagsAndSort(
   tagsFilter: string,
 ) {
   return sortSessions(sortMethod, filterTags(sessions, tagsFilter));
+}
+
+export function matchesTabQuery(tab: BrowserTab, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+
+  if (!needle) return true;
+
+  return (
+    !!tab.title?.toLowerCase().includes(needle) ||
+    !!tab.url?.toLowerCase().includes(needle)
+  );
+}
+
+export function filterWindowTabs(
+  tabs: BrowserTab[] | undefined,
+  query: string,
+): BrowserTab[] {
+  if (!tabs?.length) return [];
+
+  const needle = query.trim().toLowerCase();
+
+  if (!needle) return tabs;
+
+  return tabs.filter((tab) => matchesTabQuery(tab, needle));
 }

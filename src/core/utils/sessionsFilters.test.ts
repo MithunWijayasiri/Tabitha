@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { Session } from "@/core/types";
-import { filterTags, filterTagsAndSort, sortSessions } from "./sessionsFilters";
+import type { BrowserTab, Session } from "@/core/types";
+import {
+  filterTags,
+  filterTagsAndSort,
+  filterWindowTabs,
+  matchesTabQuery,
+  sortSessions,
+} from "./sessionsFilters";
 
 const sessions: Session[] = [
   {
@@ -95,5 +101,42 @@ describe("filterTagsAndSort", () => {
     expect(
       filterTagsAndSort(sessions, "za", "Personal").map((s) => s.id),
     ).toEqual(["22222222-2222-4222-8222-222222222222"]);
+  });
+});
+
+describe("filterWindowTabs", () => {
+  const tabs: BrowserTab[] = [
+    {
+      index: 0,
+      title: "Svelte Docs",
+      url: "https://svelte.dev/docs",
+      highlighted: false,
+      active: true,
+      pinned: false,
+      incognito: false,
+    },
+    {
+      index: 1,
+      title: "Pull Requests",
+      url: "https://github.com/MithunWijayasiri/Tabitha/pulls",
+      highlighted: false,
+      active: false,
+      pinned: false,
+      incognito: false,
+    },
+  ];
+
+  it("returns all tabs when query is blank", () => {
+    expect(filterWindowTabs(tabs, "   ")).toEqual(tabs);
+  });
+
+  it("matches case-insensitively on tab title or url", () => {
+    expect(matchesTabQuery(tabs[0]!, "SVELTE")).toBe(true);
+    expect(filterWindowTabs(tabs, "tabitha")).toEqual([tabs[1]]);
+    expect(filterWindowTabs(tabs, "missing")).toEqual([]);
+  });
+
+  it("handles undefined tab arrays", () => {
+    expect(filterWindowTabs(undefined, "docs")).toEqual([]);
   });
 });
