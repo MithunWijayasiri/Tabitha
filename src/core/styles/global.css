@@ -9,10 +9,13 @@
 }
 
 :root {
+  color-scheme: light;
+
   --page: 46 45% 89%;
   --panel: 43 69% 95%;
   --panel-alt: 46 45% 89%;
   --line: 44 29% 77%;
+  --keyline: 162 24% 8%;
 
   --ink: 162 24% 8%;
   --ink-muted: 159 10% 32%;
@@ -35,6 +38,45 @@
 
   /* Inputs and keycaps sit on paper and need to read as cut-out fields. */
   --field: 0 0% 100%;
+}
+
+/* Pre-JS fallback so OS dark mode never flashes light cream before main.ts mounts. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: 166 25% 9%;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --page: 166 25% 9%;
+  --panel: 165 21% 13%;
+  --panel-alt: 165 18% 17%;
+  --line: 164 15% 24%;
+  --keyline: 164 17% 36%;
+
+  --ink: 42 38% 90%;
+  --ink-muted: 44 16% 70%;
+  --ink-faint: 160 10% 56%;
+
+  --accent: 168 53% 50%;
+  --accent-focus: 168 56% 60%;
+  --accent-soft: 168 32% 20%;
+  --accent-content: 166 32% 8%;
+
+  --ochre: 39 82% 58%;
+  --success: 168 53% 50%;
+  --danger: 9 80% 65%;
+  --danger-focus: 9 82% 72%;
+  --link: 194 72% 62%;
+  --link-focus: 194 78% 72%;
+
+  --tooltip: 42 38% 90%;
+  --tooltip-content: 166 25% 9%;
+
+  --field: 166 26% 10%;
 }
 
 html,

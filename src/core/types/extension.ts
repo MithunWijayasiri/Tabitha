@@ -51,8 +51,14 @@ export type Icon =
   | "untag"
   | "search"
   | "settings"
-  | "github"
-  | "sort";
+  | "sort"
+  | "sun"
+  | "moon";
+
+export interface UiNotificationAction {
+  label: string;
+  run: () => void | Promise<void>;
+}
 
 export interface UiNotification {
   type: "info" | "success" | "warning" | "error";
@@ -60,11 +66,14 @@ export interface UiNotification {
   /* Cause behind msg. Shown next to it and logged - never the only thing that matters. */
   detail?: string;
   duration?: number;
+  action?: UiNotificationAction;
 }
 
 export type URLFilterList = string[] | ["<all_urls>"] | undefined;
 
 export type SortMethod = "newest" | "oldest" | "az" | "za" | "mostTabs";
+
+export type Theme = "system" | "light" | "dark";
 
 export interface TagStyle {
   name?: string;
@@ -74,6 +83,7 @@ export interface TagStyle {
 
 export interface Settings {
   popupView: boolean;
+  theme: Theme;
   selectionId: "current" | UUID;
   discarded: boolean;
   urlFilterList: URLFilterList;

@@ -19,6 +19,7 @@ export default defineConfig({
       panel: token("panel"),
       "panel-alt": token("panel-alt"),
       line: token("line"),
+      keyline: token("keyline"),
       field: token("field"),
 
       ink: token("ink"),
