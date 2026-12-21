@@ -13,7 +13,7 @@
 
 <dialog
   bind:this={dialogEl}
-  class="max-w-3xl rounded border-[1.5px] border-ink bg-panel p-0 text-ink outline-none"
+  class="max-w-3xl rounded-md border-[1.5px] border-keyline bg-panel p-0 text-ink shadow-[5px_5px_0_rgb(0_0_0/0.22)] outline-none"
   on:mousedown|self={() => (open = false)}
   on:keydown={(event) => {
     if (event.key === "Escape") open = false;

@@ -27,6 +27,7 @@
   icon="tag"
   title="Filter by tag"
   value={$filterOptions.tagsFilter}
+  active={$filterOptions.tagsFilter !== "__all__"}
   {items}
   on:select={(event) => settings.changeSetting("tagsFilter", event.detail)}
 />

@@ -4,7 +4,7 @@
   import { exportBackup, importBackup } from "@/core/utils";
 </script>
 
-<Section>
+<Section title="Backup">
   <Switch
     title="Compress the export file"
     description="Writes a .tab file. Turn this off to write readable .tab.json instead."
@@ -14,17 +14,17 @@
     }}
   />
 
-  <div class="flex gap-3 border-t border-line py-4">
+  <div class="flex flex-wrap items-center gap-3 border-t border-line py-4">
     <button
       type="button"
-      class="rounded bg-accent px-4 py-1.5 text-xs font-semibold text-accent-content hover:bg-accent-focus"
+      class="rounded bg-accent px-4 py-1.5 text-xs font-semibold text-accent-content transition-colors hover:bg-accent-focus"
       on:click={() => exportBackup($settings.exportCompressed)}
     >
       Export sessions
     </button>
 
     <label
-      class="cursor-pointer rounded border border-line px-4 py-1.5 text-xs font-semibold text-ink-muted hover:bg-panel hover:text-ink"
+      class="cursor-pointer rounded border border-line bg-field px-4 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:bg-panel-alt hover:text-ink"
     >
       Import sessions
       <input
