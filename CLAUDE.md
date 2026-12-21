@@ -42,7 +42,7 @@ Manifest and store review:
 
 Contexts, each with its own copy of the store singletons:
 
-- **background** (`src/background/background.ts`) — autosave alarm, context menus, message router (`openWindow` / `openTab` / `restoreSession` / `scheduleAutoSave`).
+- **background** (`src/background/background.ts`) — autosave alarm, context menus, message router (`openWindow` / `openTab` / `restoreSession` / `restoreIntoWindow` / `scheduleAutoSave`).
 - **popup** (`src/popup/`) — browser action panel.
 - **full view** — same `src/popup/index.html` opened as a tab with `?tab=true`; `isPopup` (`src/core/constants/popup.ts`) is the only discriminator.
 - **options** (`src/options/`) — hash router: `Tab.svelte` reads `location.href.split("#")[1]`, default `general`. New page → a `<Tab>` + a branch in `options.svelte`.
