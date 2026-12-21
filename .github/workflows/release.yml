@@ -79,21 +79,21 @@ jobs:
           npm version "$version" --no-git-tag-version --allow-same-version
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      # Both builds write to dist/, so each one is packaged before the next.
+      # Each target writes to its own dist/<target>/ directory.
       - name: Package Chrome
         env:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           npm run build
           mkdir -p release
-          (cd dist && zip -qr "../release/tabitha-chrome-v${VERSION}.zip" .)
+          (cd dist/chrome && zip -qr "../../release/tabitha-chrome-v${VERSION}.zip" .)
 
       - name: Package Firefox
         env:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           npm run build:ff
-          (cd dist && zip -qr "../release/tabitha-firefox-v${VERSION}.zip" .)
+          (cd dist/firefox && zip -qr "../../release/tabitha-firefox-v${VERSION}.zip" .)
 
       # Pushed before signing: AMO accepts a version number only once, so a push
       # failure after signing would burn the version.
@@ -118,7 +118,7 @@ jobs:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
         run: |
-          npx web-ext sign --source-dir dist --artifacts-dir signed --channel unlisted
+          npx web-ext sign --source-dir dist/firefox --artifacts-dir signed --channel unlisted
           mv signed/*.xpi "release/tabitha-firefox-v${VERSION}.xpi"
 
       - name: Create GitHub Release

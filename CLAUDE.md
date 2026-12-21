@@ -11,8 +11,8 @@ Stack: Svelte 5 + TypeScript + Vite 8 + UnoCSS + `idb` (IndexedDB) + `webextensi
 
 ```bash
 npm run dev          # Chromium dev + vite server
-npm run build        # Chromium production -> dist/
-npm run build:ff     # Firefox production
+npm run build        # Chromium production -> dist/chrome/
+npm run build:ff     # Firefox production -> dist/firefox/
 npm run check        # svelte-check (only type gate)
 npm run lint         # prettier --check && eslint
 npm test             # vitest run
@@ -21,7 +21,7 @@ npm run format       # prettier --write
 
 - Gates: `check` + `lint` + `test`; CI also runs both builds.
 - Tests: `vitest`, pure TS units only, `*.test.ts` next to the module. No browser test framework.
-- Load unpacked from `dist/`. Dev `dist/` is not standalone — 404s without the vite server.
+- Load unpacked from `dist/chrome/` (Chromium) or `dist/firefox/` (Firefox). Dev output is not standalone — 404s without the vite server.
 - `.gitattributes` forces LF; without it `core.autocrlf` checks out CRLF and `lint` fails locally on every file.
 
 ## Build

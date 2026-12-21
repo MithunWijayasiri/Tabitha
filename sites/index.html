@@ -3191,8 +3191,8 @@ npm install</code></pre>
                 <div class="code-box">
                   <pre
                     aria-label="Build commands"
-                  ><code id="cmd-build">npm run build      <span class="c"># Chrome, Edge, Opera → dist/</span>
-npm run build:ff   <span class="c"># Firefox → dist/</span></code></pre>
+                  ><code id="cmd-build">npm run build      <span class="c"># Chrome, Edge, Opera → dist/chrome/</span>
+npm run build:ff   <span class="c"># Firefox → dist/firefox/</span></code></pre>
                   <button
                     type="button"
                     class="copy-btn"
@@ -3208,19 +3208,19 @@ npm run build:ff   <span class="c"># Firefox → dist/</span></code></pre>
             <div class="step">
               <span class="step-num" aria-hidden="true"></span>
               <div>
-                <h3>Point the browser at dist/</h3>
+                <h3>Point the browser at the build folder</h3>
                 <p class="muted" style="margin: 6px 0 0">
                   <strong>Chrome, Edge, Opera</strong> — open
                   <code class="inl">chrome://extensions</code>, turn on
                   Developer mode, click <strong>Load unpacked</strong>, pick
-                  <code class="inl">dist/</code>.
+                  <code class="inl">dist/chrome/</code>.
                 </p>
                 <p class="muted" style="margin: 8px 0 0">
                   <strong>Firefox</strong> — open
                   <code class="inl">about:debugging</code>, click
                   <strong>This Firefox</strong>, then
                   <strong>Load Temporary Add-on</strong>, pick any file in
-                  <code class="inl">dist/</code>.
+                  <code class="inl">dist/firefox/</code>.
                 </p>
                 <p class="muted" style="margin: 8px 0 0">
                   Or let <code class="inl">web-ext</code> open a clean profile

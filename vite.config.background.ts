@@ -1,5 +1,5 @@
 import { defineConfig } from "vite";
-import { isDEV } from "./tools/constants.ts";
+import { dir, isDEV } from "./tools/constants.ts";
 import { sharedConfig } from "./vite.config.ts";
 import { resolve } from "path";
 
@@ -8,6 +8,7 @@ export default defineConfig({
   ...sharedConfig,
 
   build: {
+    outDir: dir,
     emptyOutDir: false,
 
     // see vite.config.ts — oxc minifier breaks svelte runtime code

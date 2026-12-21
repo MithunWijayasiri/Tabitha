@@ -1,4 +1,4 @@
-import { extension, isDEV } from "./tools/constants.ts";
+import { dir, extension, isDEV } from "./tools/constants.ts";
 import { defineConfig, type CorsOptions, type UserConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { resolve } from "path";
@@ -52,6 +52,7 @@ export default defineConfig({
   plugins: [UnoCSS(), svelte(), extensionManifestPlugin()],
 
   build: {
+    outDir: dir,
     emptyOutDir: false,
 
     // crossorigin preload links CORS-fail against chrome-extension:// and log an error;
