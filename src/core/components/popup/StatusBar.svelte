@@ -4,6 +4,7 @@
   import { fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import { currentSessionSaved, notification } from "@/core/state";
+  import { runCommand } from "@/core/commands";
 
   let toast: UiNotification | undefined;
   let timer: ReturnType<typeof setTimeout>;
@@ -44,9 +45,15 @@
 <footer
   class="flex flex-none items-center gap-1.5 border-t border-line bg-panel px-4 py-1.5"
 >
-  <kbd class="kbd">Ctrl</kbd>
-  <kbd class="kbd">K</kbd>
-  <span class="label ml-1.5">Command palette</span>
+  <button
+    type="button"
+    class="flex items-center gap-1.5 rounded px-1 py-0.5 -ml-1 hover:bg-panel-alt"
+    on:click={() => runCommand("palette")}
+  >
+    <kbd class="kbd">Ctrl</kbd>
+    <kbd class="kbd">K</kbd>
+    <span class="label ml-1">Command palette</span>
+  </button>
 
   <div class="ml-auto min-w-0 pl-4" role="status" aria-live="polite">
     {#if message}
@@ -59,6 +66,20 @@
           <p class="flex-none text-xs font-semibold text-ink">{message.msg}</p>
           {#if message.detail}
             <p class="truncate text-xs text-ink-muted">{message.detail}</p>
+          {/if}
+          {#if message.action}
+            <button
+              type="button"
+              class="ml-1 flex-none rounded border border-line bg-field px-2 py-0.5 text-[11px] font-semibold text-accent transition-colors hover:border-accent hover:bg-accent-soft"
+              on:click={() => {
+                const run = message?.action?.run;
+                toast = undefined;
+                clearTimeout(timer);
+                run?.();
+              }}
+            >
+              {message.action.label}
+            </button>
           {/if}
         </div>
       {/key}

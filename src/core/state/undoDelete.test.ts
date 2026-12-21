@@ -1,0 +1,84 @@
+import { describe, expect, it, vi } from "vitest";
+import type { Session } from "@/core/types";
+import { createDeletedSessionUndo } from "./undoDelete";
+
+const deletedSession: Session = {
+  id: "11111111-1111-4111-8111-111111111111",
+  title: "Sprint notes",
+  dateSaved: 1700000000000,
+  dateModified: 1700000005000,
+  windowsNumber: 1,
+  tabsNumber: 1,
+  tag: "Work",
+  windows: [
+    {
+      focused: true,
+      incognito: false,
+      alwaysOnTop: false,
+      tabs: [
+        {
+          index: 0,
+          title: "Docs",
+          url: "https://example.com/docs",
+          highlighted: false,
+          active: true,
+          pinned: false,
+          incognito: false,
+        },
+      ],
+    },
+  ],
+};
+
+describe("createDeletedSessionUndo", () => {
+  it("restores the full hydrated session with original id and dates", async () => {
+    const undo = createDeletedSessionUndo();
+    const save = vi.fn(async () => {});
+
+    undo.remember(deletedSession);
+
+    const restored = await undo.restore(save);
+
+    expect(save).toHaveBeenCalledWith(deletedSession);
+    expect(restored).toEqual(deletedSession);
+    expect(undo.peek()).toBeUndefined();
+  });
+
+  it("is a one-shot restore so a second undo does nothing", async () => {
+    const undo = createDeletedSessionUndo();
+    const save = vi.fn(async () => {});
+
+    undo.remember(deletedSession);
+    await undo.restore(save);
+
+    const second = await undo.restore(save);
+
+    expect(second).toBeUndefined();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the cached session when a subsequent mutation happens", async () => {
+    const undo = createDeletedSessionUndo();
+    const save = vi.fn(async () => {});
+
+    undo.remember(deletedSession);
+    undo.clear();
+
+    const restored = await undo.restore(save);
+
+    expect(restored).toBeUndefined();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("propagates save errors without leaving a stale slot behind", async () => {
+    const undo = createDeletedSessionUndo();
+    const save = vi.fn(async () => {
+      throw new Error("IDB quota");
+    });
+
+    undo.remember(deletedSession);
+
+    await expect(undo.restore(save)).rejects.toThrow("IDB quota");
+    expect(undo.peek()).toBeUndefined();
+  });
+});

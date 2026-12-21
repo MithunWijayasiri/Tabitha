@@ -22,6 +22,7 @@ import {
   type Message,
 } from "@/core/utils";
 import { createCurrentSessionReader } from "./currentSession";
+import { createDeletedSessionUndo } from "./undoDelete";
 import browser from "webextension-polyfill";
 
 export const currentSession: Writable<Session> = writable();
@@ -34,6 +35,8 @@ export const sessions = (() => {
   const loaded = writable(false);
 
   const serialize = createSerializer();
+
+  const lastDeleted = createDeletedSessionUndo();
 
   const pending = writable(0);
 
@@ -128,6 +131,8 @@ export const sessions = (() => {
   }
 
   async function add(session: Session) {
+    lastDeleted.clear();
+
     await settings.init(); // lastSaved lives in storage - never compare against a default
 
     // Optional: a failed current-session read leaves the store undefined.
@@ -210,6 +215,8 @@ export const sessions = (() => {
   }
 
   async function addBackup(imported: Session[]) {
+    lastDeleted.clear();
+
     if (!imported.length) return;
 
     try {
@@ -231,6 +238,8 @@ export const sessions = (() => {
 
   async function put(target: Session) {
     if (!target.windows.length || !target.tabsNumber) return remove(target);
+
+    lastDeleted.clear();
 
     target.dateModified = Date.now();
 
@@ -297,6 +306,16 @@ export const sessions = (() => {
       return;
     }
 
+    lastDeleted.clear();
+
+    let snapshot: Session | undefined;
+
+    try {
+      snapshot = await sessionStore.hydrate(target);
+    } catch {
+      snapshot = undefined;
+    }
+
     try {
       await sessionStore.deleteSession(target);
     } catch (error) {
@@ -304,6 +323,8 @@ export const sessions = (() => {
 
       return;
     }
+
+    if (snapshot) lastDeleted.remember(snapshot);
 
     if (target.id === get(settings).lastSaved.id)
       settings.changeSetting("lastSaved", { signature: "" });
@@ -317,10 +338,50 @@ export const sessions = (() => {
       return remaining;
     });
 
-    notification.success_warning("Session deleted");
+    notification.set({
+      type: "warning",
+      msg: "Session deleted",
+      duration: 7000,
+      action: snapshot
+        ? {
+            label: "Undo",
+            run: () => queued(undoRemove),
+          }
+        : undefined,
+    });
+  }
+
+  async function undoRemove() {
+    let restored: Session | undefined;
+
+    try {
+      restored = await lastDeleted.restore((session) =>
+        sessionStore.saveSession(session),
+      );
+    } catch (error) {
+      notification.error("Undo failed", (error as Error).message);
+
+      return;
+    }
+
+    if (!restored) return;
+
+    update((sessions) => {
+      sessions.push(toSummary(restored!));
+
+      notify(sessions, restored!.id);
+
+      return sessions;
+    });
+
+    await select(restored);
+
+    notification.success("Session restored");
   }
 
   async function removeAll() {
+    lastDeleted.clear();
+
     const length = get({ subscribe }).length;
 
     if (!length) {
@@ -421,6 +482,7 @@ export const sessions = (() => {
     put: (target: Session) => queued(() => put(target)),
     filter,
     remove: (target: SessionSummary) => queued(() => remove(target)),
+    undoRemove: () => queued(undoRemove),
     removeAll: () => queued(removeAll),
     removeTab: (windowIndex: number, tab?: BrowserTab) =>
       queued(() => deleteTab(windowIndex, tab)),
