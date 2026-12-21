@@ -120,12 +120,8 @@
 <TagsModal
   bind:open={tagsShow}
   on:tagSubmit={(event) => {
-    if (!tagTarget) return;
+    if (!tagTarget || tagTarget.id === "current") return;
 
-    const tagged = { ...tagTarget, tag: event.detail };
-
-    if ($selection?.id === tagged.id) selection.update(() => tagged);
-
-    sessions.put(tagged);
+    sessions.patch(tagTarget.id, { tag: event.detail });
   }}
 />

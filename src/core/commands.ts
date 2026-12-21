@@ -133,11 +133,7 @@ function build(available: Partial<CommandPorts>): Command[] {
 
     if (!title || title === target.title) return;
 
-    const renamed = { ...target, title };
-
-    if (get(selection)?.id === target.id) selection.update(() => renamed);
-
-    await sessions.put(renamed);
+    await sessions.patch(target.id, { title });
 
     available.reveal?.(target.id);
   }

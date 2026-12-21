@@ -153,6 +153,21 @@ class SessionStore {
     return db.put("sessions", session);
   }
 
+  /** Merges `fields` into the stored record in one transaction; `undefined` when it no longer exists. */
+  async patchSession(id: UUID, fields: Partial<Session>) {
+    const db = await this.db;
+    const tx = db.transaction("sessions", "readwrite");
+    const stored = await tx.store.get(id);
+
+    if (!stored) return undefined;
+
+    const patched = { ...stored, ...fields };
+
+    await Promise.all([tx.store.put(patched), tx.done]);
+
+    return patched;
+  }
+
   async deleteSession(session: SessionSummary) {
     const db = await this.db;
 

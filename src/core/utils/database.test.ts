@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import type { UUID } from "crypto";
 import type { Session } from "@/core/types";
 import { sessionStore } from "./database";
 
@@ -39,6 +40,48 @@ function fakeCursor(records: Session[]) {
 
   return { openCursor: async () => at(0), update };
 }
+
+describe("patchSession", () => {
+  function fakeDb(stored?: Session) {
+    const put = vi.fn(async () => {});
+    const store = { get: vi.fn(async () => stored), put };
+
+    (sessionStore as unknown as { dbPromise: unknown }).dbPromise =
+      Promise.resolve({
+        transaction: () => ({ store, done: Promise.resolve() }),
+      });
+
+    return put;
+  }
+
+  it("merges fields into the stored record, not a caller's snapshot", async () => {
+    const stored = {
+      id: "a",
+      title: "A",
+      windows: [{ id: 1, tabs: [] }],
+    } as unknown as Session;
+
+    const put = fakeDb(stored);
+
+    const patched = await sessionStore.patchSession("a" as UUID, {
+      title: "Renamed",
+    });
+
+    expect(patched).toEqual({ ...stored, title: "Renamed" });
+    expect(put).toHaveBeenCalledWith({ ...stored, title: "Renamed" });
+  });
+
+  it("writes nothing when the record was deleted", async () => {
+    const put = fakeDb(undefined);
+
+    const patched = await sessionStore.patchSession("gone" as UUID, {
+      tag: "Work",
+    });
+
+    expect(patched).toBeUndefined();
+    expect(put).not.toHaveBeenCalled();
+  });
+});
 
 describe("upgradeSessions", () => {
   it("backfills sites for records saved before v3", async () => {

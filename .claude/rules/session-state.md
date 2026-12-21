@@ -39,4 +39,5 @@ Lists hold hundreds of tabs; windows must never be resident in list context.
 - `SessionSummary` — list shape, no `windows`; `sites` (top domains counted at save) drives the row breakdown.
 - `Session` — adds `windows`. Held only by `sessions.selection` and `currentSession`.
 - `iterateSessions`/`filterSessions` return summaries; `sessionStore.hydrate` is the only route to windows; `sessions.put()` takes a `Session`, stores a summary.
+- Title/tag edits → `sessions.patch(id, fields)`: merges into the stored record in one transaction. `put` of a pre-modal snapshot would restore tabs another context removed, or recreate a session it deleted.
 - Trusting a list item to have `windows` reintroduces the memory regression.

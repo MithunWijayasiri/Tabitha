@@ -51,6 +51,7 @@ const mocks = vi.hoisted(() => {
     remove: vi.fn(async () => {}),
     removeAll: vi.fn(async () => {}),
     put: vi.fn(async () => {}),
+    patch: vi.fn(async () => {}),
     select: vi.fn(async () => {}),
     hydrate: vi.fn(async (session: unknown) => session),
     exportBackup: vi.fn(),
@@ -73,6 +74,7 @@ vi.mock("@/core/state", () => ({
     remove: mocks.remove,
     removeAll: mocks.removeAll,
     put: mocks.put,
+    patch: mocks.patch,
     selection: {
       subscribe: mocks.selection.subscribe,
       select: mocks.select,
@@ -238,20 +240,8 @@ describe("rename", () => {
     answer("Renamed");
     await done;
 
-    expect(mocks.put).toHaveBeenCalledWith({ id: "a", title: "Renamed" });
+    expect(mocks.patch).toHaveBeenCalledWith("a", { title: "Renamed" });
     expect(get(mocks.selection)).toEqual({ id: "b", title: "B" });
-
-    unregister();
-  });
-
-  it("keeps the selection in sync while the target is still selected", async () => {
-    mocks.selection.set({ id: "a", title: "A" });
-
-    const unregister = provideCommandPorts({ promptTitle: async () => "New" });
-
-    await runCommand("rename");
-
-    expect(get(mocks.selection)).toEqual({ id: "a", title: "New" });
 
     unregister();
   });
@@ -267,7 +257,7 @@ describe("rename", () => {
       await runCommand("rename");
 
       expect(promptTitle).not.toHaveBeenCalled();
-      expect(mocks.put).not.toHaveBeenCalled();
+      expect(mocks.patch).not.toHaveBeenCalled();
       expect(mocks.notifyError).toHaveBeenCalled();
 
       unregister();
