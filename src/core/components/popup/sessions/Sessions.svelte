@@ -10,6 +10,7 @@
     CurrentSession,
   } from "@/core/components";
   import { provideCommandPorts, runCommand } from "@/core/commands";
+  import type { Session as SessionData } from "@/core/types";
 
   const selection = sessions.selection;
 
@@ -22,6 +23,8 @@
   let resolveTitle: ((title?: string) => void) | undefined;
 
   let tagsShow = false;
+  // Snapshotted when the modal opens: a dbChanged broadcast can move the selection meanwhile.
+  let tagTarget: SessionData | undefined;
 
   $: visible = $filtered ?? [];
 
@@ -72,7 +75,10 @@
           session={item}
           on:renameModal={() => runCommand("rename")}
           on:deleteModal={() => runCommand("delete")}
-          on:tagsModal={() => (tagsShow = true)}
+          on:tagsModal={() => {
+            tagTarget = $selection;
+            tagsShow = true;
+          }}
         />
       </VirtualList>
     {:else}
@@ -114,13 +120,12 @@
 <TagsModal
   bind:open={tagsShow}
   on:tagSubmit={(event) => {
-    const tag = event.detail;
+    if (!tagTarget) return;
 
-    selection.update((value) => {
-      value.tag = tag;
-      return value;
-    });
+    const tagged = { ...tagTarget, tag: event.detail };
 
-    sessions.put($selection);
+    if ($selection?.id === tagged.id) selection.update(() => tagged);
+
+    sessions.put(tagged);
   }}
 />

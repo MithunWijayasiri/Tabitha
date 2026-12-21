@@ -4,6 +4,7 @@ import { keymap } from "@constants/keymap";
 import {
   commands,
   confirmRequest,
+  hasSessionList,
   paletteOpen,
   provideCommandPorts,
   runCommand,
@@ -44,6 +45,7 @@ const mocks = vi.hoisted(() => {
     }),
     changeSetting: vi.fn(),
     notifyInfo: vi.fn(),
+    notifyError: vi.fn(),
     currentSession: store<unknown>(undefined),
     add: vi.fn(async () => "new-id"),
     remove: vi.fn(async () => {}),
@@ -60,7 +62,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@/core/state", () => ({
   currentSession: mocks.currentSession,
-  notification: { info: mocks.notifyInfo },
+  notification: { info: mocks.notifyInfo, error: mocks.notifyError },
   settings: {
     subscribe: mocks.settings.subscribe,
     changeSetting: mocks.changeSetting,
@@ -220,7 +222,72 @@ describe("save", () => {
   });
 });
 
+describe("rename", () => {
+  it("renames the session selected when the prompt opened", async () => {
+    mocks.selection.set({ id: "a", title: "A" });
+
+    let answer: (title: string) => void = () => {};
+    const unregister = provideCommandPorts({
+      promptTitle: () => new Promise((resolve) => (answer = resolve)),
+    });
+
+    const done = runCommand("rename");
+
+    mocks.selection.set({ id: "b", title: "B" });
+
+    answer("Renamed");
+    await done;
+
+    expect(mocks.put).toHaveBeenCalledWith({ id: "a", title: "Renamed" });
+    expect(get(mocks.selection)).toEqual({ id: "b", title: "B" });
+
+    unregister();
+  });
+
+  it("keeps the selection in sync while the target is still selected", async () => {
+    mocks.selection.set({ id: "a", title: "A" });
+
+    const unregister = provideCommandPorts({ promptTitle: async () => "New" });
+
+    await runCommand("rename");
+
+    expect(get(mocks.selection)).toEqual({ id: "a", title: "New" });
+
+    unregister();
+  });
+
+  it.each([undefined, { id: "current", title: "Current" }])(
+    "notifies instead of prompting for %j",
+    async (selected) => {
+      mocks.selection.set(selected);
+
+      const promptTitle = vi.fn();
+      const unregister = provideCommandPorts({ promptTitle });
+
+      await runCommand("rename");
+
+      expect(promptTitle).not.toHaveBeenCalled();
+      expect(mocks.put).not.toHaveBeenCalled();
+      expect(mocks.notifyError).toHaveBeenCalled();
+
+      unregister();
+    },
+  );
+});
+
 describe("delete", () => {
+  it.each([undefined, { id: "current", title: "Current" }])(
+    "notifies instead of confirming for %j",
+    (selected) => {
+      mocks.selection.set(selected);
+
+      runCommand("delete");
+
+      expect(get(confirmRequest)).toBeUndefined();
+      expect(mocks.notifyError).toHaveBeenCalled();
+    },
+  );
+
   it("deletes the session selected when the confirm opened", async () => {
     mocks.selection.set({ id: "a", title: "A" });
 
@@ -284,6 +351,20 @@ describe("selection stepping", () => {
     await runCommand("next");
 
     expect(mocks.select).not.toHaveBeenCalled();
+  });
+});
+
+describe("session list port", () => {
+  it("is present only while a context lends a list", () => {
+    expect(get(hasSessionList)).toBe(false);
+
+    const unregister = provideCommandPorts({ visibleSessions: () => [] });
+
+    expect(get(hasSessionList)).toBe(true);
+
+    unregister();
+
+    expect(get(hasSessionList)).toBe(false);
   });
 });
 

@@ -237,6 +237,12 @@ export const sessions = (() => {
   }
 
   async function put(target: Session) {
+    if (target.id === "current") {
+      log.error("put: refusing to write the current session");
+
+      return;
+    }
+
     if (!target.windows.length || !target.tabsNumber) return remove(target);
 
     lastDeleted.clear();
@@ -266,7 +272,8 @@ export const sessions = (() => {
       return sessions;
     });
 
-    selectById(target.id);
+    // Only while still selected: the target may be a snapshot taken before the selection moved.
+    if (get(selection)?.id === target.id) selectById(target.id);
 
     notification.success_info("Session updated");
   }
