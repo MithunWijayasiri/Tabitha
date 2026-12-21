@@ -78,7 +78,6 @@ export function deriveAccentTokens(
   const b = parseInt(value.slice(4, 6), 16);
 
   const [h, s, l] = rgbToHsl(r, g, b);
-  const focusL = resolved === "dark" ? Math.min(l + 8, 92) : Math.max(l - 8, 8);
   const softS = Math.min(s, 36);
   const softL = resolved === "dark" ? 17 : 90;
 
@@ -89,12 +88,15 @@ export function deriveAccentTokens(
 
   const contrastLight = (0.91 + 0.05) / (lum + 0.05);
   const contrastDark = (lum + 0.05) / (0.005 + 0.05);
+  const darkContent = contrastDark > contrastLight;
+  // Hover moves away from the content text so the hovered pair never loses contrast.
+  const focusL = darkContent ? Math.min(l + 8, 92) : Math.max(l - 8, 8);
 
   return {
     accent: `${h} ${s}% ${l}%`,
     accentFocus: `${h} ${s}% ${focusL}%`,
     accentSoft: `${h} ${softS}% ${softL}%`,
-    accentContent: contrastDark > contrastLight ? "240 6% 6%" : "0 0% 96%",
+    accentContent: darkContent ? "240 6% 6%" : "0 0% 96%",
   };
 }
 

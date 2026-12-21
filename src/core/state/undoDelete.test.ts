@@ -40,8 +40,19 @@ describe("createDeletedSessionUndo", () => {
     const restored = await undo.restore(save);
 
     expect(save).toHaveBeenCalledWith(deletedSession);
-    expect(restored).toEqual(deletedSession);
+    expect(restored?.session).toEqual(deletedSession);
     expect(undo.peek()).toBeUndefined();
+  });
+
+  it("returns the lastSaved guard the delete cleared", async () => {
+    const undo = createDeletedSessionUndo();
+    const lastSaved = { id: deletedSession.id, signature: "sig" };
+
+    undo.remember(deletedSession, lastSaved);
+
+    const restored = await undo.restore(async () => {});
+
+    expect(restored?.lastSaved).toEqual(lastSaved);
   });
 
   it("is a one-shot restore so a second undo does nothing", async () => {

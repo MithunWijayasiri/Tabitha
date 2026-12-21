@@ -22,7 +22,7 @@ import {
   type Message,
 } from "@/core/utils";
 import { createCurrentSessionReader } from "./currentSession";
-import { createDeletedSessionUndo } from "./undoDelete";
+import { createDeletedSessionUndo, type DeletedSession } from "./undoDelete";
 import browser from "webextension-polyfill";
 
 export const currentSession: Writable<Session> = writable();
@@ -324,10 +324,12 @@ export const sessions = (() => {
       return;
     }
 
-    if (snapshot) lastDeleted.remember(snapshot);
+    const { lastSaved } = get(settings);
+    const clearedGuard = target.id === lastSaved.id ? lastSaved : undefined;
 
-    if (target.id === get(settings).lastSaved.id)
-      settings.changeSetting("lastSaved", { signature: "" });
+    if (snapshot) lastDeleted.remember(snapshot, clearedGuard);
+
+    if (clearedGuard) settings.changeSetting("lastSaved", { signature: "" });
 
     // Re-resolved after the await: a dbChanged broadcast can replace the list mid-delete.
     update((sessions) => {
@@ -352,10 +354,10 @@ export const sessions = (() => {
   }
 
   async function undoRemove() {
-    let restored: Session | undefined;
+    let deleted: DeletedSession | undefined;
 
     try {
-      restored = await lastDeleted.restore((session) =>
+      deleted = await lastDeleted.restore((session) =>
         sessionStore.saveSession(session),
       );
     } catch (error) {
@@ -364,12 +366,18 @@ export const sessions = (() => {
       return;
     }
 
-    if (!restored) return;
+    if (!deleted) return;
+
+    const restored = deleted.session;
+
+    // Only while still cleared: a save since the delete wrote a newer guard.
+    if (deleted.lastSaved && !get(settings).lastSaved.signature)
+      settings.changeSetting("lastSaved", deleted.lastSaved);
 
     update((sessions) => {
-      sessions.push(toSummary(restored!));
+      sessions.push(toSummary(restored));
 
-      notify(sessions, restored!.id);
+      notify(sessions, restored.id);
 
       return sessions;
     });
@@ -467,6 +475,8 @@ export const sessions = (() => {
     const message = request as Message;
 
     if (message.message === "dbChanged") {
+      // Another context mutated the store; undoing now could resurrect over its change.
+      lastDeleted.clear();
       set(message.sessions);
 
       if (!message.selectedId) return;

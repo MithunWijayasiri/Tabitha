@@ -1,14 +1,20 @@
-import type { Session } from "@/core/types";
+import type { Session, Settings } from "@/core/types";
+
+export interface DeletedSession {
+  session: Session;
+  /** The `lastSaved` guard the delete cleared, if the session was the last manual save. */
+  lastSaved?: Settings["lastSaved"];
+}
 
 /**
  * Holds the most recently deleted hydrated session until the next mutation or restore.
  */
 export function createDeletedSessionUndo() {
-  let cached: Session | undefined;
+  let cached: DeletedSession | undefined;
 
   return {
-    remember(session: Session) {
-      cached = session;
+    remember(session: Session, lastSaved?: Settings["lastSaved"]) {
+      cached = { session, lastSaved };
     },
 
     clear() {
@@ -22,12 +28,12 @@ export function createDeletedSessionUndo() {
     async restore(save: (session: Session) => Promise<unknown>) {
       if (!cached) return undefined;
 
-      const snapshot = cached;
+      const deleted = cached;
       cached = undefined;
 
-      await save(snapshot);
+      await save(deleted.session);
 
-      return snapshot;
+      return deleted;
     },
   };
 }

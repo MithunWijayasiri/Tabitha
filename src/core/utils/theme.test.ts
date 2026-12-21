@@ -1,6 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { deriveAccentTokens, nextTheme, resolveTheme } from "./theme";
 
+function luminance(triplet: string) {
+  const [h, s, l] = triplet.replace(/%/g, "").split(" ").map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const channel = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const c = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(8) + 0.0722 * channel(4);
+}
+
+function contrast(a: string, b: string) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [
+    number,
+    number,
+  ];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
 describe("resolveTheme", () => {
   it("honours explicit light and dark overrides", () => {
     expect(resolveTheme("light", true)).toBe("light");
@@ -38,12 +61,34 @@ describe("deriveAccentTokens", () => {
     expect(brightAccent.accentContent).toBe("240 6% 6%");
   });
 
-  it("adapts focus and soft surface lightness for light vs dark mode", () => {
+  it("adapts soft surface lightness for light vs dark mode", () => {
     const light = deriveAccentTokens("#2563eb", "light")!;
     const dark = deriveAccentTokens("#2563eb", "dark")!;
 
     expect(light.accentSoft).toContain("90%");
     expect(dark.accentSoft).toContain("17%");
-    expect(light.accentFocus).not.toBe(dark.accentFocus);
+  });
+
+  it("moves the hover background away from the content text", () => {
+    const presets = [
+      "#cf4630",
+      "#b8801e",
+      "#2563eb",
+      "#4f46e5",
+      "#7c3aed",
+      "#e11d48",
+      "#0d9488",
+      "#52525b",
+    ];
+
+    for (const hex of presets) {
+      for (const mode of ["light", "dark"] as const) {
+        const tokens = deriveAccentTokens(hex, mode)!;
+        const base = contrast(tokens.accentContent, tokens.accent);
+        const hover = contrast(tokens.accentContent, tokens.accentFocus);
+
+        expect(hover, `${hex} ${mode}`).toBeGreaterThan(base);
+      }
+    }
   });
 });

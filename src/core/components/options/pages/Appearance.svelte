@@ -37,15 +37,14 @@
     </div>
 
     <div
-      role="radiogroup"
+      role="group"
       aria-label="Theme"
       class="inline-flex flex-none rounded border border-line bg-field p-0.5"
     >
       {#each themes as option (option.value)}
         <button
           type="button"
-          role="radio"
-          aria-checked={$settings.theme === option.value}
+          aria-pressed={$settings.theme === option.value}
           class="rounded-sm px-3 py-1 text-xs font-semibold transition-colors {$settings.theme ===
           option.value
             ? 'bg-accent text-accent-content'

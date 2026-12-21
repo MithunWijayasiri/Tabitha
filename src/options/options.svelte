@@ -14,6 +14,9 @@
   import { EXT_NAME } from "@/core/constants";
   import { resolvedTheme, tooltip } from "@/core/utils";
 
+  // Tags moved into Appearance; replace the old route so Back never returns to it.
+  if (location.hash === "#tags") history.replaceState(null, "", "#appearance");
+
   let group: string;
 
   function toggleTheme() {
@@ -58,7 +61,7 @@
 
 <main class="flex-1 overflow-y-auto">
   <div class="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-7">
-    {#if group === "appearance" || group === "tags"}
+    {#if group === "appearance"}
       <Appearance />
     {:else if group === "backup"}
       <Backup />
