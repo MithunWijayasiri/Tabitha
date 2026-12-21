@@ -8,16 +8,16 @@ paths:
 
 # Persisted data compatibility
 
-Stored data outlives the code that wrote it. Users upgrade from any earlier version, skipping versions in between.
+Users upgrade from any earlier version, skipping versions.
 
-## Settings (`browser.storage.local`, `tabitha.*`)
+## Settings
 
-- New key → add a default in the `settings` IIFE; reads fall back to it (`getStorage` / `getStorageItem` take defaults). No migration needed.
-- Renamed or retyped key → migrate in background `onInstalled` (`reason === "update"`): read old, write new, remove old. Never just change the type and hope.
-- Removed key → delete it in the same migration; leftovers persist forever otherwise.
+- New key → default in the `settings` IIFE. No migration.
+- Renamed/retyped key → migrate in background `onInstalled` (`reason === "update"`): read old, write new, remove old.
+- Removed key → delete it in that migration, else it persists forever.
 
 ## Sessions (IndexedDB `tabitha`)
 
-- Any change to the stored record shape or indexes → bump DB version + a new branch in `SessionStore.upgradeSessions`. Current: 1→2 (`tags` → `tag`, index swapped), →3 (backfills `sites` via `countSites`).
-- `upgradeSessions` is passed as a bare callback (`upgrade: this.upgradeSessions`), so it must never touch `this`.
-- Branches run cumulatively from the user's old version — each must work on data left by every earlier branch.
+- Record shape or index change → bump DB version + new branch in `SessionStore.upgradeSessions`.
+- Branches run cumulatively from the user's old version — each must handle data from every earlier branch.
+- `upgradeSessions` is passed as a bare callback — never touch `this`.
