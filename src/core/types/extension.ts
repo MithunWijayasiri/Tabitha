@@ -84,6 +84,8 @@ export interface TagStyle {
 export interface Settings {
   popupView: boolean;
   theme: Theme;
+  /** Optional `#rrggbb` override for the UI accent; empty string uses the built-in default. */
+  accentColor: string;
   selectionId: "current" | UUID;
   discarded: boolean;
   urlFilterList: URLFilterList;

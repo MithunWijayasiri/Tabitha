@@ -35,6 +35,7 @@ export default defineConfig({
       success: token("success"),
       danger: token("danger"),
       "danger-focus": token("danger-focus"),
+      "danger-content": token("danger-content"),
 
       link: token("link"),
       "link-focus": token("link-focus"),

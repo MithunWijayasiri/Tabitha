@@ -5,7 +5,7 @@
     IconButton,
     Tab,
     General,
-    Tags,
+    Appearance,
     Backup,
     KeyboardShortcuts,
     About,
@@ -30,7 +30,7 @@
 
     <nav class="ml-auto flex items-center gap-6">
       <Tab title="General" path="general" bind:group />
-      <Tab title="Tags" path="tags" bind:group />
+      <Tab title="Appearance" path="appearance" bind:group />
       <Tab title="Backup" path="backup" bind:group />
       <Tab title="Shortcuts" path="keyboard-shortcuts" bind:group />
       <Tab title="About" path="about" bind:group />
@@ -58,8 +58,8 @@
 
 <main class="flex-1 overflow-y-auto">
   <div class="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-7">
-    {#if group === "tags"}
-      <Tags />
+    {#if group === "appearance" || group === "tags"}
+      <Appearance />
     {:else if group === "backup"}
       <Backup />
     {:else if group === "keyboard-shortcuts"}

@@ -1,15 +1,8 @@
 <script lang="ts">
   import browser from "webextension-polyfill";
-  import type { Theme } from "@/core/types";
   import { settings } from "@/core/state";
   import { Switch, Section, ConfirmModal } from "@/core/components";
   import { handleFilterListChange, sendMessage } from "@/core/utils";
-
-  const themes: { value: Theme; label: string }[] = [
-    { value: "system", label: "System" },
-    { value: "light", label: "Light" },
-    { value: "dark", label: "Dark" },
-  ];
 
   $: urlList = $settings.urlFilterList?.join("\n") ?? "";
 
@@ -33,36 +26,6 @@
 </script>
 
 <Section title="Interface">
-  <div class="flex items-center gap-4 border-t border-line py-3">
-    <div class="min-w-0 flex-1">
-      <span class="block text-sm font-medium text-ink">Theme</span>
-      <span class="mt-1 block text-xs text-ink-faint"
-        >Follow your system setting or pick light or dark explicitly.</span
-      >
-    </div>
-
-    <div
-      role="radiogroup"
-      aria-label="Theme"
-      class="inline-flex flex-none rounded border border-line bg-field p-0.5"
-    >
-      {#each themes as option (option.value)}
-        <button
-          type="button"
-          role="radio"
-          aria-checked={$settings.theme === option.value}
-          class="rounded-sm px-3 py-1 text-xs font-semibold transition-colors {$settings.theme ===
-          option.value
-            ? 'bg-accent text-accent-content'
-            : 'text-ink-muted hover:text-ink'}"
-          on:click={() => settings.changeSetting("theme", option.value)}
-        >
-          {option.label}
-        </button>
-      {/each}
-    </div>
-  </div>
-
   <Switch
     title="Open in a panel"
     description="Turn this off and the toolbar button opens the full tab view instead."
@@ -186,7 +149,7 @@ file:///*/*`}
   <div class="border-t border-line pt-3">
     <button
       type="button"
-      class="rounded border border-danger px-4 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-danger hover:text-accent-content"
+      class="rounded border border-danger px-4 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-danger hover:text-danger-content"
       on:click={() => (resetShow = true)}
     >
       Reset all settings

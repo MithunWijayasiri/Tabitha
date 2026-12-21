@@ -30,6 +30,7 @@
   --success: 171 74% 21%;
   --danger: 8 62% 44%;
   --danger-focus: 8 62% 36%;
+  --danger-content: 43 69% 95%;
   --link: 196 64% 30%;
   --link-focus: 196 64% 22%;
 
@@ -44,39 +45,40 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --page: 166 25% 9%;
+    --page: 240 6% 6%;
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --page: 166 25% 9%;
-  --panel: 165 21% 13%;
-  --panel-alt: 165 18% 17%;
-  --line: 164 15% 24%;
-  --keyline: 164 17% 36%;
+  --page: 240 6% 6%;
+  --panel: 240 4% 9%;
+  --panel-alt: 240 5% 13%;
+  --line: 240 4% 20%;
+  --keyline: 240 4% 30%;
 
-  --ink: 42 38% 90%;
-  --ink-muted: 44 16% 70%;
-  --ink-faint: 160 10% 56%;
+  --ink: 0 0% 94%;
+  --ink-muted: 240 3% 69%;
+  --ink-faint: 240 3% 50%;
 
   --accent: 168 53% 50%;
   --accent-focus: 168 56% 60%;
-  --accent-soft: 168 32% 20%;
-  --accent-content: 166 32% 8%;
+  --accent-soft: 168 28% 17%;
+  --accent-content: 240 6% 6%;
 
   --ochre: 39 82% 58%;
-  --success: 168 53% 50%;
-  --danger: 9 80% 65%;
-  --danger-focus: 9 82% 72%;
-  --link: 194 72% 62%;
-  --link-focus: 194 78% 72%;
+  --success: 152 55% 48%;
+  --danger: 6 78% 63%;
+  --danger-focus: 6 82% 70%;
+  --danger-content: 240 6% 6%;
+  --link: 204 82% 66%;
+  --link-focus: 204 86% 74%;
 
-  --tooltip: 42 38% 90%;
-  --tooltip-content: 166 25% 9%;
+  --tooltip: 0 0% 94%;
+  --tooltip-content: 240 6% 6%;
 
-  --field: 166 26% 10%;
+  --field: 240 6% 7%;
 }
 
 html,

@@ -14,9 +14,9 @@ Semantic tokens, not a numeric scale — never reintroduce `surface-1..6`:
 - Surfaces: `page` / `panel` / `panel-alt` / `line` / `keyline` / `field`
 - Text: `ink` / `ink-muted` / `ink-faint`
 - Accent: `accent` / `accent-focus` / `accent-soft` / `accent-content`
-- Other: `ochre` / `success` / `danger` / `danger-focus` / `link` / `link-focus` / `tooltip` / `tooltip-content`
+- Other: `ochre` / `success` / `danger` / `danger-focus` / `danger-content` / `link` / `link-focus` / `tooltip` / `tooltip-content`
 
-Themes: `system` (default), `light`, and `dark` (`settings.theme`). `bindTheme()` (`src/core/utils/theme.ts`) sets `data-theme="light" | "dark"` on `<html>`; dark overrides live under `:root[data-theme="dark"]` in `src/core/styles/global.css`.
+Themes: `system` (default), `light` (warm cream), and `dark` (neutral near-black charcoal) via `settings.theme`, plus optional `#rrggbb` `settings.accentColor`. `bindTheme()` (`src/core/utils/theme.ts`) sets `data-theme="light" | "dark"` and custom `--accent*` overrides on `<html>`; dark defaults live under `:root[data-theme="dark"]` in `src/core/styles/global.css`.
 
 Fonts: `font-sans` Inter, `font-display` Oswald (`h1`/`h2`), `font-mono` system stack for `.label` micro-labels and counts.
 
