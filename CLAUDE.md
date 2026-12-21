@@ -2,91 +2,104 @@
 
 Tabitha — browser extension for saving, managing and restoring sessions, windows and tabs.
 
-Stack: Svelte 5 + TypeScript + Vite 8 + UnoCSS + `idb` (IndexedDB) + `webextension-polyfill`. npm. Build mode is `ALPHA` while major version `< 1`. Firefox ID `tabitha@mithunwijayasiri.dev` (`tools/constants.ts`) — never change it after AMO release; it identifies the add-on for updates. Most components are legacy Svelte-4 style; `Notification.svelte` is the only runes-mode one. Legacy reactive rules are satisfied by mutating store state through the store API (`sessions.selection.update`).
+Stack: Svelte 5 + TypeScript + Vite 8 + UnoCSS + `idb` (IndexedDB) + `webextension-polyfill`. npm.
+
+- Firefox ID `tabitha@mithunwijayasiri.dev` (`tools/constants.ts`) — never change it; AMO identifies the add-on by it for updates.
+- Components are legacy Svelte-4 style except `Notification.svelte` (runes). Mutate store state through the store API (`sessions.selection.update`) so legacy reactivity fires.
 
 ## Commands
 
 ```bash
-npm run dev          # Chromium dev + vite server (dist/ is NOT standalone — see Dev-mode HMR)
+npm run dev          # Chromium dev + vite server
 npm run build        # Chromium production -> dist/
 npm run build:ff     # Firefox production
-npm run check        # svelte-check
+npm run check        # svelte-check (only type gate)
 npm run lint         # prettier --check && eslint
 npm test             # vitest run
 npm run format       # prettier --write
 ```
 
-`check` + `lint` + `test` are the gates; CI runs all three plus both builds per PR. No browser test framework — `vitest` covers pure TS units, `*.test.ts` adjacent to the module.
-
-`.gitattributes` forces LF. Prettier's `endOfLine` defaults to `"lf"`, so without it `core.autocrlf` checks files out CRLF and `npm run lint` fails on every file locally while passing in CI.
-
-Load unpacked from `dist/`.
+- Gates: `check` + `lint` + `test`; CI also runs both builds.
+- Tests: `vitest`, pure TS units only, `*.test.ts` next to the module. No browser test framework.
+- Load unpacked from `dist/`. Dev `dist/` is not standalone — 404s without the vite server.
+- `.gitattributes` forces LF; without it `core.autocrlf` checks out CRLF and `lint` fails locally on every file.
 
 ## Build
 
-`docs/BUILD.md` — **read it before touching `tools/`, either vite config, or the manifest.** It carries the two-output pipeline, the `TARGET=firefox` divergences, the build-time `define` globals, the dev HMR rewrite, and four gotchas that cost real time: `emptyOutDir: false`, the `flag: 'wx'` manifest write, background-must-stay-IIFE, and the terser-vs-oxc black popup.
+Landing page: `sites/index.html` (design rules `docs/DESIGN.md`), deployed by `.github/workflows/pages.yml` on push to `main` touching `sites/**` or the workflow (other pushes don't redeploy), or via manual `workflow_dispatch`.
 
-Two consequences leak into everyday work: **dev `dist/` is not a standalone extension** (it 404s without the vite server), and branding lives in `tools/constants.ts`, not in the UI.
+Read `docs/BUILD.md` before touching `tools/`, either vite config, or the manifest. Branding lives in `tools/constants.ts`, not the UI.
+
+Manifest and store review:
+
+- Permissions only from `extension.permissions(firefox)` in `tools/constants.ts`. Least privilege; non-core feature → `optional_permissions` + runtime request.
+- New permission with a new install warning → Chromium disables the extension on update until re-approved. Treat as breaking release.
+- No remote or eval'd code (`eval`, `new Function`, remote `<script>`) — both stores reject it. Loosened CSP is dev-only (`buildManifest.ts`).
+- Firefox `strict_min_version` `140.0` — bump when using a newer API/key.
+- AMO: `npm ci` + `npm run build:ff` from clean checkout must reproduce shipped files. Deps only from npm via `package-lock.json`. Minify, never obfuscate.
 
 ## Architecture
 
-### Contexts
+Contexts, each with its own copy of the store singletons:
 
-Four independent JS contexts, each with its own copy of the store singletons:
+- **background** (`src/background/background.ts`) — autosave alarm, context menus, message router (`openWindow` / `openTab` / `restoreSession` / `scheduleAutoSave`).
+- **popup** (`src/popup/`) — browser action panel.
+- **full view** — same `src/popup/index.html` opened as a tab with `?tab=true`; `isPopup` (`src/core/constants/popup.ts`) is the only discriminator.
+- **options** (`src/options/`) — hash router: `Tab.svelte` reads `location.href.split("#")[1]`, default `general`. New page → a `<Tab>` + a branch in `options.svelte`.
+- **discarded** (`src/discarded/`) — lazy-restore stub: shows real `url`/`title`/`icon` from query params, redirects on `visibilitychange`.
 
-- **background** (`src/background/background.ts`) — alarms (`tabitha-autosave`), context menus (`tabitha-save`, `tabitha-save-window`), message router for tab/window opening.
-- **popup** (`src/popup/`) — the browser action panel.
-- **full view** — the _same_ `src/popup/index.html` opened as a tab with `?tab=true`. `isPopup` (`src/core/constants/popup.ts`) is the only discriminator; `popup.svelte` redirects and self-closes when `settings.popupView` is false.
-- **options** (`src/options/`) — hash-routed settings pages. Detail: `.claude/rules/options-page.md`.
+### Background
 
-Plus **discarded** (`src/discarded/`) — stub page for lazy tab restore. Carries real `url`/`title`/`icon` in query params, shows them as the tab's identity, then `location.href`-redirects on `visibilitychange`. Not a normal UI page.
+Chromium: MV3 service worker. Firefox: non-persistent event page. Both killed when idle, restarted per event.
+
+- Register every listener synchronously at top level of `background.ts` — one added after `await` misses the waking event.
+- No module-global state that must outlive one event; persist it.
+- Timers that survive idle → `browser.alarms`, never `setTimeout`/`setInterval`. No keep-alive hacks.
+- No DOM — Firefox has one, Chromium doesn't, so DOM code passes on Firefox and crashes Chromium. `compress.ts` returns `undefined` on Chromium; call sites must optional-chain.
+- `browser.*` everywhere; `chrome.*` only for Chromium-only APIs behind `!isFirefox`.
+- One-time setup and update migrations → `onInstalled`; it doesn't fire on worker restart.
 
 ### State
 
 Two persistence layers — do not conflate:
 
-- **Settings** → `browser.storage.local` via `src/core/utils/storage.ts`, all keys prefixed `tabitha.` (choke point: `getStorageItem` / `getStorage` / `setStorage`). Shape is `Settings` (`src/core/types/extension.ts`); defaults live in the `settings` IIFE.
-- **Sessions** → IndexedDB via the `SessionStore` singleton (`src/core/utils/database.ts`). DB `tabitha` v3, keyPath `id` (UUID), indexes `title` / `dateSaved` / `tag`.
+- **Settings** → `browser.storage.local`, keys prefixed `tabitha.`, only via `src/core/utils/storage.ts`. Shape `Settings` (`src/core/types/extension.ts`).
+- **Sessions** → IndexedDB via `SessionStore` (`src/core/utils/database.ts`).
 
-Invariants that hold everywhere (detail in `.claude/rules/session-state.md`):
+Invariants (detail in `.claude/rules/session-state.md`):
 
-- List items are `SessionSummary` — **no `windows`**. Only `sessions.selection` and `currentSession` hold a hydrated `Session`; `sessionStore.hydrate` is the only route between them. Trusting a list item to have `windows` reintroduces the memory regression.
-- Every `sessions` mutation goes through the one FIFO write queue. New mutation → add it to the queue.
-- `get(currentSession)` can be `undefined` (failed read) — every reader guards for it.
-
-### Commands
-
-Every action reachable by key, palette entry or session-row button is one row of `src/core/commands.ts`; keys live in `src/core/constants/keymap.ts`. Never add a second window keydown listener — `Commands.svelte` is the only one. Detail: `.claude/rules/commands.md`.
+- List items are `SessionSummary` — no `windows`. Only `sessions.selection` and `currentSession` hold a hydrated `Session`, via `sessionStore.hydrate`.
+- Every `sessions` mutation goes through the one FIFO write queue.
+- `get(currentSession)` can be `undefined` — guard every read.
 
 ### Cross-context sync
 
-Two channels, both required:
+Both channels required:
 
-1. `browser.storage.local.onChanged` → `settings.onStorageChange` fans changes into the store, with side-effects on `sortMethod` / `tagsFilter`. `selectionId` is **not** handled here — that is channel 2's job.
-2. `sendMessage({ message: 'dbChanged', sessions, selectedId })` → every context's `sessions` store re-`set`s and re-selects. Sent by `notify()` on every mutation and by background after auto-save. `sessions.select()` also selects locally, so selection updates without a storage echo.
+1. `storage.onChanged` → `settings.onStorageChange` (settings only; not `selectionId`).
+2. `sendMessage({ message: 'dbChanged', sessions, selectedId })` (`src/core/utils/messages.ts`) → every context re-`set`s sessions and re-selects. Sent by `notify()` on every mutation and by background after auto-save.
 
-`sendMessage` (`src/core/utils/messages.ts`) wraps `browser.runtime.sendMessage` with a discriminated `Message` union; "no receiver" errors are swallowed (normal when no extension page is open). Background also accepts `openWindow` / `openTab` / `restoreSession` / `scheduleAutoSave`.
+### Commands
 
-### Area rules
+Every key, palette entry and session-row action is one row of `src/core/commands.ts`: `{ id?, title, hint?, palette, run }`.
 
-Path-scoped, loaded when a matching file is read — `.claude/rules/`:
+- Keys live only in `src/core/constants/keymap.ts`. Keyed rows (`keyed()`) derive `title` + `hint` from the binding — never hand-write a hint.
+- `provideCommandPorts(partial)` registers a context's affordances; ports are optional (options page has no list/search → commands degrade, not throw).
+- `runCommand(id)` → keyed commands only, throws on unbound id. Palette calls `command.run()` directly.
+- `Commands.svelte` is the only window keydown listener, one per context — never add another. Drops `ev.repeat` so a held key doesn't queue repeated session writes.
 
-- `session-state.md` — write queue, `currentSession`, `filtered` cache, two session shapes
-- `commands.md` — command table, ports, palette
-- `styling.md` — UnoCSS tokens, fonts, shared classes (light only)
-- `backup.md` — `.tab` / `.tab.json` import/export
-- `options-page.md` — hash router, adding a page
-- `background.md` — MV3 service worker / Firefox event page lifecycle
-- `manifest-and-permissions.md` — permissions, remote code, CSP, AMO source review
-- `persisted-data.md` — settings keys and IndexedDB schema migrations
-- `rough-edges.md` — known quirks in `src/core` and `src/background`
+### Backup
 
-Change contradicts or extends a rule (or this file) → update it in the same change; new area-specific invariant → add it to the matching rule, not here.
+Own formats only, decoded in `src/core/utils/backup/decodeSsf.ts`: `.tab` (magic `TBTH1` + lz-string) and `.tab.json` (`{ tabitha: 1, sessions }`). Backups live on users' disks forever → format change bumps the version and keeps decoding every older one.
 
 ### Path aliases
 
-Declared **twice** and must be kept in sync: `tsconfig.json` `paths` and `vite.config.ts` `resolve.alias` (`sharedConfig`, inherited by the background config). `@` → `src`, `@constants` → `src/core/constants`, `@utils` → `src/core/utils`, `@styles` → `src/core/styles`.
+Declared twice, keep in sync: `tsconfig.json` `paths` and `vite.config.ts` `resolve.alias`. `@` → `src`, `@constants`, `@utils`, `@styles` → `src/core/{constants,utils,styles}`.
 
-## TypeScript notes
+## TypeScript
 
-`strict` + `noUncheckedIndexedAccess` + `noUnusedLocals`, plus `allowJs`/`checkJs`. Indexed access returns `T | undefined`, so non-null assertions (`!`) are dense in existing code — deliberate, not sloppiness. `svelte-check` is the only type gate (`noEmit: true`).
+`strict` + `noUncheckedIndexedAccess` → dense `!` assertions are deliberate.
+
+## Rules
+
+`.claude/rules/` load by path. Change contradicts or extends a rule or this file → update it in the same change.

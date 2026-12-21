@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Tabitha Poster
-description: Landing page identity for the Tabitha browser extension. A 1950s advertising plate derived from assets/github-banner.png. Scope is docs/index.html only — the extension UI has its own token set in uno.config.ts.
+description: Landing page identity for the Tabitha browser extension. A 1950s advertising plate derived from assets/github-banner.png. Scope is sites/index.html only — the extension UI has its own token set in uno.config.ts.
 colors:
   pine: "#2c7a6b"
   pine-deep: "#0e5d51"
@@ -193,113 +193,107 @@ components:
 
 ## Brand & Style
 
-The page is a 1950s magazine advertisement, derived directly from `assets/github-banner.png` — the project's existing banner art. That banner is the source of truth for the identity: pine-teal ground, halftone dots, cream paper, tomato accent, heavy black keylines, brush-script wordmark, four-point sparkles, and circular badge icons.
+1950s magazine ad derived from `assets/github-banner.png` — the banner is source of truth: pine-teal ground, halftone dots, cream paper, tomato accent, heavy black keylines, brush-script wordmark, four-point sparkles, circular badge icons.
 
-The organising idea: **the poster is the ad, the paper is the product.** Teal surfaces are marketing; cream paper surfaces are the software. This mirrors the extension's own `--page` ground against its `--panel` popup, so the page and the product read as one thing.
+**The poster is the ad, the paper is the product.** Teal surfaces = marketing; cream paper surfaces = the software. Mirrors the extension's `--page` ground vs `--panel` popup, so page and product read as one thing.
 
-Audience is developers and heavy-tab users arriving from GitHub. The page has one job: explain what Tabitha does and get them to build it. The extension is at `0.1.0` in `ALPHA` mode with no store listing, and the page must stay honest about that.
+Audience: developers and heavy-tab users arriving from GitHub. One job: explain Tabitha, get them to build it. Extension is `0.1.0` `ALPHA` with no store listing — the page stays honest about that.
 
 ## Colors
 
-Sampled from the banner, reconciled with the extension's real tokens.
+Sampled from the banner, reconciled with the extension's tokens. Hex values in front matter.
 
-- **Pine `#2c7a6b`** — the page ground. The banner's teal.
-- **Pine-deep `#0e5d51`** — plate fills and badge discs. This is the extension's own `--accent`, so it ties page to product.
-- **Pine-dark `#0a3f37`** — the footer band and the halftone dots.
-- **Cream `#f6e3be`** — poster ink: keylines, chips, buttons, text on the deep plates and footer.
-- **Paper `#fbf6e9`** — product surfaces: any cream panel signals "this is the software." Also the text colour on the plain pine ground, where cream falls under 4.5:1.
-- **Tomato `#cf4630`** — the banner's polka-dot red. One accent, used sparingly: primary CTA, eyebrows on paper, step numbers, the footer heart.
-- **Ink `#101a17`** — every keyline and hard offset shadow. Near-black, never pure black.
-- **Mint `#60cdb5`** — from `assets/logo-glyph.svg`. Focus rings, checkmarks, code comments.
-- **Mint-light `#8fe3d0`** — a lighter mint for eyebrows on pine-deep plates (5.2:1).
-- **Ochre `#b8801e`** — the ALPHA warning badge and one tag band. The only warning colour.
-
-Do not add a fifth hue. The palette is already wide; new colours dilute the banner match.
+- **Pine** — page ground (banner teal).
+- **Pine-deep** — plate fills, badge discs. Is the extension's `--accent`, tying page to product.
+- **Pine-dark** — footer band, halftone dots.
+- **Cream** — poster ink: keylines, chips, buttons, text on deep plates and footer.
+- **Paper** — product surfaces (cream panel = "this is the software"). Also text on plain pine, where cream falls under 4.5:1.
+- **Tomato** — banner's polka-dot red. The one accent, sparingly: primary CTA, eyebrows on paper, step numbers, footer heart.
+- **Ink** — every keyline and hard offset shadow. Near-black, never pure black.
+- **Mint** — from `assets/logo-glyph.svg`. Focus rings, checkmarks, code comments.
+- **Mint-light** — eyebrows on pine-deep plates (5.2:1).
+- **Ochre** — ALPHA warning badge and one tag band. The only warning colour.
 
 ## Typography
 
-Three families, each with one job.
+One job per family:
 
-- **Lobster Two**, bold italic — the wordmark and nothing else. It is the sign-painter script from the banner. Set with a stacked offset shadow (two ink layers, then a translucent tomato layer) to reproduce the banner's letterpress feel.
-- **Oswald** — the condensed poster gothic. Every headline, eyebrow, section label, button, and badge title. Always uppercase, always with positive letter-spacing that widens as the type gets smaller: `0.005em` at display size up to `0.22em` on eyebrows.
-- **Inter** — all running body copy. This is the face the extension itself ships, which is the reason it is here.
-
-A system monospace stack (`ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas`) carries every micro-label, count, keycap, domain, and code block. It is loaded from no file. This mirrors the extension's `.facts` and `.label` classes, which also use a fontless system mono stack.
-
-Never introduce a fourth webfont.
+- **Lobster Two** bold italic — wordmark only (the banner's sign-painter script). Stacked offset shadow — two ink layers, then translucent tomato — reproduces the letterpress feel.
+- **Oswald** — condensed poster gothic: every headline, eyebrow, section label, button, badge title. Always uppercase; positive letter-spacing widens as type shrinks, `0.005em` at display up to `0.22em` on eyebrows.
+- **Inter** — all body copy; the face the extension ships.
+- System mono `ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas`, no font file — every micro-label, count, keycap, domain, code block. Mirrors the extension's fontless `.facts` / `.label` classes.
 
 ## Layout & Spacing
 
-Single column, `1120px` max width, `20px` gutters. Every section is a **plate**: a bordered card sitting on the teal ground, stacked with `78px` between them. There is no multi-column page grid; two-column arrangements happen inside a plate and collapse to one column below `900px`.
-
-Spacing is on a loose 4px unit but is not mechanically scaled — plates are padded `44px / 38px` at desktop, `34px / 22px` below 900px, `26px / 16px` below 520px.
-
-Section order encodes the reading path and should not be reshuffled: hero → four badges → lazy restore → shortcuts → privacy → install → footer band. Each plate alternates ground (transparent teal, deep teal, or cream paper) so no two adjacent plates share a surface.
+- Single column, `1120px` max, `20px` gutters.
+- Every section is a **plate**: bordered card on the teal ground, `78px` apart. No multi-column page grid; two-column layouts live inside a plate and collapse to one below `900px`.
+- Loose 4px unit, not mechanically scaled. Plate padding `44px / 38px` desktop, `34px / 22px` below 900px, `26px / 16px` below 520px.
+- Section order is the reading path — don't reshuffle: hero → four badges → lazy restore → shortcuts → privacy → install → footer band.
+- Plates alternate ground (transparent teal, deep teal, cream paper); no two adjacent plates share a surface.
 
 ## Elevation & Depth
 
-Depth is **printed**, not atmospheric. There are no blurs, no gradients-as-shadows, and no glassmorphism anywhere.
+Printed, not atmospheric: no blurs, gradients-as-shadows or glassmorphism. Every shadow has `0` blur.
 
-- **Level 1 — the ground.** Pine fill, plus a fixed halftone dot field (`radial-gradient` dots at `9px` pitch, masked to fade from the top-left) and a fixed SVG `feTurbulence` grain at `0.16` opacity. Both are `position: fixed`, `pointer-events: none`, and sit behind everything.
-- **Level 2 — plates.** The banner's frame: `2.5px` ink border, then a `3px` cream ring and a `5.5px` ink ring via stacked `box-shadow`. This triple rule is the single most identifying element of the design. Reproduce it exactly.
-- **Level 3 — objects on a plate.** Hard offset shadows with zero blur: `4px 4px 0` for buttons and chips, `10px 10px 0 rgba(10,26,23,.4)` for the popup replica. Buttons translate `2px 2px` on hover and shrink their shadow to match, so the object appears pressed.
-
-Never use a soft or blurred shadow. Every shadow in this system has `0` blur radius.
+1. **Ground** — pine fill + fixed halftone dot field (`radial-gradient` dots, `9px` pitch, masked to fade from top-left) + fixed SVG `feTurbulence` grain at `0.16` opacity. Both `position: fixed`, `pointer-events: none`, behind everything.
+2. **Plates** — the banner frame: `2.5px` ink border, then `3px` cream ring and `5.5px` ink ring via stacked `box-shadow`. Most identifying element — reproduce exactly.
+3. **Objects on a plate** — hard offset shadows: `4px 4px 0` buttons and chips, `10px 10px 0 rgba(10,26,23,.4)` popup replica. Buttons translate `2px 2px` on hover and shrink their shadow to match (pressed look).
 
 ## Shapes
 
-Rounded, but modestly — mid-century sign shapes, not pill-shaped modern UI. Plates use `14px`, the popup replica `12px`, buttons and chips `9px`, small controls `5px`, the session tag rail `3px`. Fully round: the four badge discs, the install step numbers, the pills and the footer band.
+Modest mid-century sign rounding, not pill-shaped modern UI: plates `14px`, popup replica `12px`, buttons and chips `9px`, small controls `5px`, session tag rail `3px`. Fully round: four badge discs, install step numbers, pills, footer band.
 
-The four-point sparkle (`M12 0c.9 6.2 4.9 10.2 11.1 11.1C16.9 12 12.9 16 12 22.2 11.1 16 7.1 12 .9 11.1 7.1 10.2 11.1 6.2 12 0Z`) is the recurring graphic mark, taken from the banner. Scatter it sparingly in the hero only.
+Four-point sparkle — the recurring mark, from the banner; scatter sparingly, hero only: `M12 0c.9 6.2 4.9 10.2 11.1 11.1C16.9 12 12.9 16 12 22.2 11.1 16 7.1 12 .9 11.1 7.1 10.2 11.1 6.2 12 0Z`.
 
-All icons are hand-authored inline SVG on a `24 24` viewBox, `fill: none`, `stroke: currentColor`, `stroke-width: 1.6–1.9`, round caps and joins — matching the stroke style of `public/icons/*.svg` in the extension. No icon font, no icon CDN.
+Icons: hand-authored inline SVG, `24 24` viewBox, `fill: none`, `stroke: currentColor`, `stroke-width: 1.6–1.9`, round caps and joins — matches `public/icons/*.svg`. No icon font, no icon CDN.
 
 ## Components
 
-### The hero popup replica
+### Hero popup replica
 
-The signature element. It is a hand-built HTML/CSS replica of the extension's actual popup, not a screenshot. It must stay faithful to `src/core/components/popup/`:
+Signature element: hand-built HTML/CSS replica of the real popup, never a screenshot. Stays faithful to `src/core/components/popup/`:
 
-- 5px tag rail down the left of every session row (`Session.svelte`)
-- The mono `.facts` row: `4 windows · 118 tabs · 2 hours ago · WORK`, with `·` separators at 50% opacity
-- Search-match highlighting via `<mark>` on the accent fill
-- The selected row tinted, the others tinted only on hover
-- Four action icons — restore, rename, tag, delete — hidden at `opacity: 0` and revealed on row hover, reproducing `group-hover:flex`
+- 5px tag rail left of every session row (`Session.svelte`).
+- Mono `.facts` row: `4 windows · 118 tabs · 2 hours ago · WORK`, `·` separators at 50% opacity.
+- Search matches highlighted via `<mark>` on the accent fill.
+- Selected row tinted; others tinted only on hover.
+- Four action icons — restore, rename, tag, delete — at `opacity: 0`, revealed on row hover (reproduces `group-hover:flex`).
 
-Sample data must be plausible and internally consistent: counts in the header equal the sum of the rows, and the autosave row is titled and tagged `Autosave` because that is what `src/background/background.ts` actually writes.
+Sample data plausible and consistent: header counts = sum of rows; autosave row titled and tagged `Autosave` (what `src/background/background.ts` writes).
 
 ### Plates and eyebrows
 
-Every plate opens with an eyebrow — a short uppercase Oswald line in paper (on pine), mint-light (on pine-deep) or tomato (on paper) — then an uppercase Oswald `h2`. Eyebrows name something true about the content; they are not decoration.
+Every plate opens with an eyebrow — short uppercase Oswald line: paper on pine, mint-light on pine-deep, tomato on paper — then an uppercase Oswald `h2`. Eyebrows state something true about the content, not decoration.
 
 ### Buttons
 
-Cream fill, ink keyline, hard offset shadow, uppercase Oswald with an inline SVG at 18px. The primary CTA is tomato-filled. Store-listing buttons are **disabled placeholders** carrying a `Soon` pill and `cursor: not-allowed` — they must not link anywhere until listings exist.
+Cream fill, ink keyline, hard offset shadow, uppercase Oswald, inline 18px SVG. Primary CTA tomato-filled. Store-listing buttons are **disabled placeholders** — `Soon` pill, `cursor: not-allowed`, no link until listings exist.
 
 ### Motion
 
-One orchestrated hero load: session rows deal in left-to-right with 90ms stagger, then the tab column fades in. Plates lift `16px` on scroll via `IntersectionObserver`, once each. Sparkles twinkle on a slow loop. Row hover reveals the action icons.
-
-Everything motion-related lives inside `@media (prefers-reduced-motion: no-preference)`. With JS off or `IntersectionObserver` missing, the script adds `.in` to all targets immediately, so the full page is visible.
+- One hero load: session rows deal in left-to-right, 90ms stagger, then the tab column fades in.
+- Plates lift `16px` on scroll via `IntersectionObserver`, once each.
+- Sparkles twinkle on a slow loop. Row hover reveals action icons.
+- All motion inside `@media (prefers-reduced-motion: no-preference)`. JS off or `IntersectionObserver` missing → full page visible (script adds `.in` to all targets immediately).
 
 ## Do's and Don'ts
 
 **Do**
 
-- Keep the page a single self-contained `docs/index.html`. Inline all CSS and JS.
-- Load only Google Fonts (Inter, Lobster Two, Oswald) over the network. Nothing else.
-- Verify every factual claim against the source before shipping it. Shortcut counts come from `README.md`, palette commands from `CommandPalette.svelte`, permissions from `tools/constants.ts`, session naming from `src/background/background.ts`.
+- One self-contained `sites/index.html`; inline all CSS and JS.
+- Network loads: Google Fonts only (Inter, Lobster Two, Oswald).
+- Verify every factual claim against source: shortcut counts → `README.md`, palette commands → `CommandPalette.svelte`, permissions → `tools/constants.ts`, session naming → `src/background/background.ts`.
 - Keep the ALPHA / export-before-update warning visible in the hero.
-- Keep wide content (code blocks, the popup replica) in its own `overflow-x: auto` container so the body never scrolls sideways.
-- Keep `:focus-visible` outlines, semantic landmarks, and `aria-label` on figure-like code blocks.
+- Wide content (code blocks, popup replica) in its own `overflow-x: auto` container — body never scrolls sideways.
+- Keep `:focus-visible` outlines, semantic landmarks, `aria-label` on figure-like code blocks.
 
 **Don't**
 
-- Don't add gradients as decoration, glassmorphism, blurred shadows, or gradient text. Every shadow has zero blur.
-- Don't use emoji as icons, or decorative emoji anywhere.
-- Don't add a fourth webfont or a fifth palette hue.
-- Don't replace the popup replica with a screenshot or a stock browser mockup.
-- Don't add `01 / 02 / 03` markers to anything that is not a real sequence. The install steps are the only numbered list, because they are genuinely ordered.
-- Don't invent statistics, testimonials, user counts, or a changelog. The project is pre-1.0 with no users.
-- Don't link store listings, a roadmap, or docs pages that are not committed to the repo.
-- Don't introduce an icon library, CSS framework, or JS CDN.
+- Gradients as decoration, glassmorphism, blurred shadows, gradient text.
+- Emoji as icons, or decorative emoji anywhere.
+- A fourth webfont or a fifth palette hue — new colours dilute the banner match.
+- Replace the popup replica with a screenshot or stock browser mockup.
+- `01 / 02 / 03` markers on anything not a real sequence. Install steps are the only numbered list.
+- Invented statistics, testimonials, user counts or changelog — pre-1.0, no users.
+- Links to store listings, a roadmap, or docs pages not committed to the repo.
+- An icon library, CSS framework or JS CDN.
