@@ -3,9 +3,9 @@
   import type { BrowserTab, BrowserWindow } from "@/core/types";
   import { createEventDispatcher } from "svelte";
   import { slide } from "svelte/transition";
-  import { settings } from "@/core/state";
+  import { filterOptions, settings } from "@/core/state";
   import { IconButton, TabItem } from "@/core/components";
-  import { tooltip, sendMessage } from "@/core/utils";
+  import { filterWindowTabs, tooltip, sendMessage } from "@/core/utils";
 
   const dispatch = createEventDispatcher<{
     delete: BrowserTab | undefined;
@@ -18,6 +18,10 @@
   export let index = 1;
 
   let collapsed = false;
+
+  $: query = $filterOptions?.query.trim() ?? "";
+
+  $: visibleTabs = filterWindowTabs(window?.tabs, query);
 
   $: name = window?.incognito ? "Private window" : `Window ${index}`;
 
@@ -32,7 +36,7 @@
   }
 </script>
 
-{#if window?.tabs?.length}
+{#if visibleTabs.length}
   <li>
     <div class="group flex items-center gap-2.5 px-1.5 pb-1 pt-3.5">
       <IconButton
@@ -53,8 +57,14 @@
       <span class="rule"></span>
 
       <span class="label">
-        {window.tabs.length}
-        {window.tabs.length === 1 ? "tab" : "tabs"}
+        {#if query}
+          {visibleTabs.length} of {window.tabs?.length ?? 0}
+        {:else}
+          {visibleTabs.length}
+        {/if}
+        {(query ? (window.tabs?.length ?? 0) : visibleTabs.length) === 1
+          ? "tab"
+          : "tabs"}
       </span>
 
       <IconButton
@@ -75,9 +85,9 @@
       />
     </div>
 
-    {#if !collapsed && window?.tabs}
+    {#if !collapsed}
       <ul class="flex flex-col" transition:slide={{ duration: 180 }}>
-        {#each window.tabs as tab (tab.id ?? tab.index)}
+        {#each visibleTabs as tab (tab.id ?? tab.index)}
           <TabItem {tab} on:delete {current} />
         {/each}
       </ul>

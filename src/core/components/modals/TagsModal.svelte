@@ -53,7 +53,7 @@
       <select
         name="tags"
         id="tags"
-        class="rounded border border-line bg-panel-alt px-2 py-1.5 text-xs font-medium text-ink outline-none focus:border-accent"
+        class="rounded border border-line bg-field px-2 py-1.5 text-xs font-medium text-ink outline-none focus:border-accent"
         bind:value={selectVal}
       >
         <option value="createANewTag">New tag…</option>

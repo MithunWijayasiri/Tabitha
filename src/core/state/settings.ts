@@ -22,6 +22,8 @@ export const settings = (() => {
 
   const defaultSettings: Settings = {
     popupView: true,
+    theme: "system",
+    accentColor: "",
     selectionId: "current",
     discarded: true,
     urlFilterList: undefined,

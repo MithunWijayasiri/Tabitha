@@ -11,8 +11,8 @@ Stack: Svelte 5 + TypeScript + Vite 8 + UnoCSS + `idb` (IndexedDB) + `webextensi
 
 ```bash
 npm run dev          # Chromium dev + vite server
-npm run build        # Chromium production -> dist/
-npm run build:ff     # Firefox production
+npm run build        # Chromium production -> dist/chrome/
+npm run build:ff     # Firefox production -> dist/firefox/
 npm run check        # svelte-check (only type gate)
 npm run lint         # prettier --check && eslint
 npm test             # vitest run
@@ -21,7 +21,7 @@ npm run format       # prettier --write
 
 - Gates: `check` + `lint` + `test`; CI also runs both builds.
 - Tests: `vitest`, pure TS units only, `*.test.ts` next to the module. No browser test framework.
-- Load unpacked from `dist/`. Dev `dist/` is not standalone — 404s without the vite server.
+- Load unpacked from `dist/chrome/` (Chromium) or `dist/firefox/` (Firefox). Dev output is not standalone — 404s without the vite server.
 - `.gitattributes` forces LF; without it `core.autocrlf` checks out CRLF and `lint` fails locally on every file.
 
 ## Build
@@ -42,7 +42,7 @@ Manifest and store review:
 
 Contexts, each with its own copy of the store singletons:
 
-- **background** (`src/background/background.ts`) — autosave alarm, context menus, message router (`openWindow` / `openTab` / `restoreSession` / `scheduleAutoSave`).
+- **background** (`src/background/background.ts`) — autosave alarm, context menus, message router (`openWindow` / `openTab` / `restoreSession` / `restoreIntoWindow` / `scheduleAutoSave`).
 - **popup** (`src/popup/`) — browser action panel.
 - **full view** — same `src/popup/index.html` opened as a tab with `?tab=true`; `isPopup` (`src/core/constants/popup.ts`) is the only discriminator.
 - **options** (`src/options/`) — hash router: `Tab.svelte` reads `location.href.split("#")[1]`, default `general`. New page → a `<Tab>` + a branch in `options.svelte`.

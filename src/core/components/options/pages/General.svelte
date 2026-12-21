@@ -67,7 +67,7 @@
       placeholder={`https://*.google.com/*
 https://www.youtube.com/*
 file:///*/*`}
-      class="mt-1 resize-none rounded border border-line bg-panel p-2.5 font-mono text-xs text-ink outline-none placeholder:text-ink-faint focus:border-accent"
+      class="mt-1 resize-none rounded border border-line bg-field p-2.5 font-mono text-xs text-ink outline-none placeholder:text-ink-faint focus:border-accent"
       inputmode="url"
       value={urlList}
       on:change={(ev) => handleFilterListChange(ev, urlList)}></textarea>
@@ -101,7 +101,7 @@ file:///*/*`}
     </span>
     <input
       type="number"
-      class="h-8 w-16 flex-none rounded border border-line bg-panel text-center text-sm font-medium text-ink outline-none focus:border-accent"
+      class="h-8 w-16 flex-none rounded border border-line bg-field text-center text-sm font-medium text-ink outline-none focus:border-accent"
       min="1"
       max="15"
       value={$settings.autoSaveMaxSessions}
@@ -123,7 +123,7 @@ file:///*/*`}
     </span>
     <input
       type="number"
-      class="h-8 w-16 flex-none rounded border border-line bg-panel text-center text-sm font-medium text-ink outline-none focus:border-accent"
+      class="h-8 w-16 flex-none rounded border border-line bg-field text-center text-sm font-medium text-ink outline-none focus:border-accent"
       min="1"
       value={$settings.autoSaveTimer}
       on:change={(event) => {
@@ -146,10 +146,10 @@ file:///*/*`}
 </Section>
 
 <Section title="Reset">
-  <div class="border-t border-line py-3">
+  <div class="border-t border-line pt-3">
     <button
       type="button"
-      class="rounded border border-danger px-4 py-1.5 text-xs font-semibold text-danger hover:bg-danger hover:text-accent-content"
+      class="rounded border border-danger px-4 py-1.5 text-xs font-semibold text-danger transition-colors hover:bg-danger hover:text-danger-content"
       on:click={() => (resetShow = true)}
     >
       Reset all settings

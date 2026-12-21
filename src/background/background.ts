@@ -1,5 +1,10 @@
 import browser from "webextension-polyfill";
-import { createTab, openInNewWindow, openSession } from "./utils/browser";
+import {
+  createTab,
+  openInNewWindow,
+  openSession,
+  restoreSessionIntoWindow,
+} from "./utils/browser";
 import { sessionStore } from "@/core/utils/database";
 import { getStorage, setStorage } from "@/core/utils/storage";
 import { log } from "@/core/utils/log";
@@ -132,6 +137,14 @@ browser.runtime.onMessage.addListener((request: unknown) => {
     case "restoreSession": {
       openSession(message.session, true, message.discarded);
       break;
+    }
+
+    case "restoreIntoWindow": {
+      return restoreSessionIntoWindow(
+        message.session,
+        message.windowId,
+        message.discarded,
+      );
     }
 
     case "scheduleAutoSave": {

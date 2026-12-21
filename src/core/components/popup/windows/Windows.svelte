@@ -2,7 +2,13 @@
   import type { BrowserTab } from "@/core/types";
   import { afterUpdate } from "svelte";
   import { getScrollbarPadding } from "@utils/scrollbar";
-  import { sessions, currentSession, settings } from "@/core/state";
+  import {
+    sessions,
+    currentSession,
+    filterOptions,
+    settings,
+  } from "@/core/state";
+  import { filterWindowTabs } from "@/core/utils";
   import { Window } from "@/core/components";
 
   export { className as class };
@@ -21,6 +27,15 @@
   $: current = $session === $currentSession;
 
   $: hasTabs = !!$session?.windows?.length && !!$session?.tabsNumber;
+
+  $: query = $filterOptions?.query.trim() ?? "";
+
+  $: matchedTabs = query
+    ? ($session?.windows ?? []).reduce(
+        (total, win) => total + filterWindowTabs(win.tabs, query).length,
+        0,
+      )
+    : ($session?.tabsNumber ?? 0);
 
   $: savedAt =
     $session?.dateSaved &&
@@ -51,10 +66,17 @@
           {$session.windows.length === 1 ? "window" : "windows"}</span
         >
         <span class="sep">&middot;</span>
-        <span
-          >{$session.tabsNumber}
-          {$session.tabsNumber === 1 ? "tab" : "tabs"}</span
-        >
+        {#if query}
+          <span class="font-medium text-accent">
+            {matchedTabs} of {$session.tabsNumber}
+            {$session.tabsNumber === 1 ? "tab" : "tabs"} match
+          </span>
+        {:else}
+          <span
+            >{$session.tabsNumber}
+            {$session.tabsNumber === 1 ? "tab" : "tabs"}</span
+          >
+        {/if}
         {#if $session.tag}
           <span class="sep">&middot;</span>
           <span
@@ -67,22 +89,39 @@
       </p>
     </div>
 
-    <ul
-      bind:this={ulEl}
-      class="flex-1 overflow-y-auto pb-4 pl-4"
-      style:padding-right="calc(1rem + {scrollBarPadding})"
-    >
-      {#each $session.windows as window, windowIndex (window.id)}
-        <Window
-          {window}
-          {current}
-          index={windowIndex + 1}
-          on:delete={(event) => {
-            deleteTab(windowIndex, event.detail);
-          }}
-        />
-      {/each}
-    </ul>
+    {#if query && matchedTabs === 0}
+      <div
+        class="flex flex-1 flex-col items-center justify-center gap-3 px-8 text-center"
+      >
+        <p class="max-w-[22rem] text-xs text-ink-muted">
+          No tab in this session matches “{query}”.
+        </p>
+        <button
+          type="button"
+          class="rounded border border-line bg-panel px-3 py-1 text-xs font-medium text-ink hover:bg-panel-alt"
+          on:click={() => ($filterOptions.query = "")}
+        >
+          Clear search
+        </button>
+      </div>
+    {:else}
+      <ul
+        bind:this={ulEl}
+        class="flex-1 overflow-y-auto pb-4 pl-4"
+        style:padding-right="calc(1rem + {scrollBarPadding})"
+      >
+        {#each $session.windows as window, windowIndex (window.id)}
+          <Window
+            {window}
+            {current}
+            index={windowIndex + 1}
+            on:delete={(event) => {
+              deleteTab(windowIndex, event.detail);
+            }}
+          />
+        {/each}
+      </ul>
+    {/if}
   {:else}
     <div class="flex flex-1 items-center justify-center px-8">
       <p class="max-w-[22rem] text-center text-xs text-ink-faint">

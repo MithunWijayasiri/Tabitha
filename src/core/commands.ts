@@ -1,10 +1,11 @@
 import type { SessionSummary } from "@/core/types";
 import { derived, get, writable } from "svelte/store";
 import { bindingFor, type CommandId } from "@constants/keymap";
-import { currentSession, sessions, settings } from "@/core/state";
+import { currentSession, notification, sessions, settings } from "@/core/state";
 import {
   exportBackup,
   formatTimestamp,
+  nextTheme,
   openFullView,
   openOptions,
   sessionStore,
@@ -152,7 +153,7 @@ function build(available: Partial<CommandPorts>): Command[] {
 
     confirmRequest.set({
       title: "Delete session",
-      message: `Delete “${target?.title ?? ""}”? This cannot be undone.`,
+      message: `Delete “${target?.title ?? ""}”?`,
       confirmLabel: "Delete",
       run: async () => {
         await sessions.remove(target);
@@ -171,6 +172,14 @@ function build(available: Partial<CommandPorts>): Command[] {
     });
   }
 
+  function switchTheme() {
+    const next = nextTheme(get(settings).theme);
+    const label = next[0]!.toUpperCase() + next.slice(1);
+
+    settings.changeSetting("theme", next);
+    notification.info(`Theme: ${label}`);
+  }
+
   return [
     keyed("palette", false, () => paletteOpen.update((open) => !open)),
     keyed("save", true, saveCurrent),
@@ -187,6 +196,7 @@ function build(available: Partial<CommandPorts>): Command[] {
       palette: true,
       run: () => exportBackup(get(settings).exportCompressed),
     },
+    { title: "Switch theme", palette: true, run: switchTheme },
     { title: "Open full view", palette: true, run: openFullView },
     { title: "Open settings", palette: true, run: openOptions },
   ];

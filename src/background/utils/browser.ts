@@ -4,6 +4,10 @@ import type { BrowserWindow, Session, BrowserTab } from "@/core/types";
 import { isFirefox } from "@/core/constants/shared";
 import { log } from "@/core/utils/log";
 import { encodeDiscardedUrl } from "@/core/utils/discardedUrl";
+import {
+  partitionRestorableWindows,
+  type RestoreIntoWindowResult,
+} from "./restoreIntoWindow";
 
 export async function openInCurrentWindow(
   window: BrowserWindow,
@@ -119,6 +123,37 @@ export async function openSession(
 
     openInCurrentWindow(window, discarded);
   }
+}
+
+export async function restoreSessionIntoWindow(
+  session: Session,
+  windowId: number,
+  discarded?: boolean,
+): Promise<RestoreIntoWindowResult> {
+  let targetIncognito = false;
+
+  try {
+    const target = await browser.windows.get(windowId);
+    targetIncognito = Boolean(target.incognito);
+  } catch (error) {
+    log.error("failed to read target window:", error);
+    return { openedTabs: 0, skippedWindows: 0, skippedTabs: 0 };
+  }
+
+  const { tabs, skippedWindows, skippedTabs } = partitionRestorableWindows(
+    session.windows,
+    targetIncognito,
+  );
+
+  let openedTabs = 0;
+
+  // Awaited in sequence so appended tabs keep their saved order without stealing focus.
+  for (const tab of tabs) {
+    if (await createTab({ ...tab, active: false }, windowId, discarded))
+      openedTabs++;
+  }
+
+  return { openedTabs, skippedWindows, skippedTabs };
 }
 
 export async function createTab(

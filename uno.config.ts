@@ -19,6 +19,7 @@ export default defineConfig({
       panel: token("panel"),
       "panel-alt": token("panel-alt"),
       line: token("line"),
+      keyline: token("keyline"),
       field: token("field"),
 
       ink: token("ink"),
@@ -34,6 +35,7 @@ export default defineConfig({
       success: token("success"),
       danger: token("danger"),
       "danger-focus": token("danger-focus"),
+      "danger-content": token("danger-content"),
 
       link: token("link"),
       "link-focus": token("link-focus"),

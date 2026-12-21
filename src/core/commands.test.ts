@@ -37,7 +37,13 @@ const mocks = vi.hoisted(() => {
   return {
     list: store<unknown[]>([]),
     selection: store<unknown>(undefined),
-    settings: store({ doNotAskForTitle: false, exportCompressed: false }),
+    settings: store({
+      doNotAskForTitle: false,
+      exportCompressed: false,
+      theme: "system" as "system" | "light" | "dark",
+    }),
+    changeSetting: vi.fn(),
+    notifyInfo: vi.fn(),
     currentSession: store<unknown>(undefined),
     add: vi.fn(async () => "new-id"),
     remove: vi.fn(async () => {}),
@@ -54,7 +60,11 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@/core/state", () => ({
   currentSession: mocks.currentSession,
-  settings: mocks.settings,
+  notification: { info: mocks.notifyInfo },
+  settings: {
+    subscribe: mocks.settings.subscribe,
+    changeSetting: mocks.changeSetting,
+  },
   sessions: {
     subscribe: mocks.list.subscribe,
     add: mocks.add,
@@ -72,6 +82,8 @@ vi.mock("@/core/state", () => ({
 vi.mock("@/core/utils", () => ({
   exportBackup: mocks.exportBackup,
   formatTimestamp: mocks.formatTimestamp,
+  nextTheme: (theme: string) =>
+    theme === "system" ? "light" : theme === "light" ? "dark" : "system",
   openFullView: mocks.openFullView,
   openOptions: mocks.openOptions,
   sessionStore: { hydrate: mocks.hydrate },
@@ -85,7 +97,11 @@ beforeEach(() => {
   mocks.list.set([]);
   mocks.selection.set(undefined);
   mocks.currentSession.set(undefined);
-  mocks.settings.set({ doNotAskForTitle: false, exportCompressed: false });
+  mocks.settings.set({
+    doNotAskForTitle: false,
+    exportCompressed: false,
+    theme: "system",
+  });
 
   paletteOpen.set(false);
   confirmRequest.set(undefined);
@@ -135,7 +151,11 @@ describe("palette", () => {
 describe("save", () => {
   it("skips the prompt when doNotAskForTitle is set", async () => {
     mocks.currentSession.set(session);
-    mocks.settings.set({ doNotAskForTitle: true, exportCompressed: false });
+    mocks.settings.set({
+      doNotAskForTitle: true,
+      exportCompressed: false,
+      theme: "system",
+    });
 
     const promptTitle = vi.fn();
     const reveal = vi.fn();
@@ -281,5 +301,16 @@ describe("search", () => {
     runCommand("search");
 
     expect(focusSearch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("theme", () => {
+  it("cycles the theme setting and notifies the user", () => {
+    get(commands)
+      .find((command) => command.title === "Switch theme")!
+      .run();
+
+    expect(mocks.changeSetting).toHaveBeenCalledWith("theme", "light");
+    expect(mocks.notifyInfo).toHaveBeenCalledWith("Theme: Light");
   });
 });

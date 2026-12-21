@@ -17,4 +17,4 @@ export const extension = {
 
 export const isDEV = process.env.NODE_ENV !== "production";
 
-export const dir = "./dist/";
+export const dir = isFirefox ? "./dist/firefox/" : "./dist/chrome/";

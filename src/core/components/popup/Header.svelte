@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { EXT_NAME, EXT_REPO, isPopup } from "@/core/constants";
-  import { filterOptions, sessions } from "@/core/state";
+  import { EXT_NAME, isPopup } from "@/core/constants";
+  import { filterOptions, sessions, settings } from "@/core/state";
   import { SearchBar, IconButton, Sorting, TagFilter } from "@/core/components";
   import { openFullView, openOptions } from "@utils/extension";
-  import { tooltip } from "@/core/utils";
+  import { resolvedTheme, tooltip } from "@/core/utils";
 
   $: count = $sessions?.length ?? 0;
 
@@ -11,10 +11,17 @@
     (total, session) => total + (session.tabsNumber ?? 0),
     0,
   );
+
+  function toggleTheme() {
+    settings.changeSetting(
+      "theme",
+      $resolvedTheme === "dark" ? "light" : "dark",
+    );
+  }
 </script>
 
 <header
-  class="flex flex-none items-center gap-3 border-b-[1.5px] border-ink bg-panel px-4 py-2"
+  class="flex flex-none items-center gap-3 border-b-[1.5px] border-keyline bg-panel px-4 py-2"
 >
   <h1 class="text-[22px] leading-none">{EXT_NAME}</h1>
 
@@ -30,6 +37,8 @@
     <TagFilter />
     <Sorting />
 
+    <span aria-hidden="true" class="mx-1 h-4 w-px bg-line"></span>
+
     {#if isPopup}
       <button
         type="button"
@@ -44,15 +53,23 @@
       </button>
     {/if}
 
-    <a
-      href={EXT_REPO}
-      target="_blank"
-      rel="noopener noreferrer"
+    <button
+      type="button"
       class="tool"
-      use:tooltip={{ title: "GitHub" }}
+      aria-label={$resolvedTheme === "dark"
+        ? "Switch to light theme"
+        : "Switch to dark theme"}
+      use:tooltip={{
+        title: $resolvedTheme === "dark" ? "Light theme" : "Dark theme",
+      }}
+      on:click={toggleTheme}
     >
-      <IconButton icon="github" role="img" class="text-lg" />
-    </a>
+      <IconButton
+        icon={$resolvedTheme === "dark" ? "sun" : "moon"}
+        role="img"
+        class="text-lg"
+      />
+    </button>
 
     <button
       type="button"

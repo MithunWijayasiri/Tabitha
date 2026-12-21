@@ -16,7 +16,7 @@
 <a
   href="#{path}"
   aria-current={selected ? "page" : undefined}
-  class="label -mb-px border-b-2 py-3 hover:text-ink {selected
+  class="label -mb-[1.5px] border-b-2 py-3.5 transition-colors hover:text-ink {selected
     ? '!text-ink border-accent'
     : 'border-transparent'}">{title}</a
 >

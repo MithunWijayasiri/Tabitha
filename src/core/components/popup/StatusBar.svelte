@@ -4,34 +4,25 @@
   import { fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import { currentSessionSaved, notification } from "@/core/state";
+  import { runCommand } from "@/core/commands";
 
   let toast: UiNotification | undefined;
-  let timer: ReturnType<typeof setTimeout>;
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
   $: show($notification);
 
   function show(detail: UiNotification | undefined) {
     clearTimeout(timer);
-
     toast = detail;
-
     if (!detail) return;
-
     timer = setTimeout(() => (toast = undefined), detail.duration ?? 4000);
   }
 
   onDestroy(() => clearTimeout(timer));
 
-  // A transient notification outranks the standing hint.
-  let message: UiNotification | undefined;
+  $: message = toast;
 
-  $: message =
-    toast ??
-    ($currentSessionSaved
-      ? { type: "info", msg: "Change a tab before saving again" }
-      : undefined);
-
-  $: band =
+  $: dot =
     message?.type === "success"
       ? "bg-success"
       : message?.type === "warning"
@@ -44,24 +35,63 @@
 <footer
   class="flex flex-none items-center gap-1.5 border-t border-line bg-panel px-4 py-1.5"
 >
-  <kbd class="kbd">Ctrl</kbd>
-  <kbd class="kbd">K</kbd>
-  <span class="label ml-1.5">Command palette</span>
+  <button
+    type="button"
+    class="flex items-center gap-1.5 rounded px-1 py-0.5 -ml-1 hover:bg-panel-alt"
+    on:click={() => runCommand("palette")}
+  >
+    <kbd class="kbd">Ctrl</kbd>
+    <kbd class="kbd">K</kbd>
+    <span class="label ml-1">Command palette</span>
+  </button>
 
-  <div class="ml-auto min-w-0 pl-4" role="status" aria-live="polite">
+  <div
+    class="ml-auto flex min-w-0 items-center pl-4"
+    role={message?.type === "error" ? "alert" : "status"}
+    aria-live={message?.type === "error" ? "assertive" : "polite"}
+  >
     {#if message}
       {#key message}
         <div
-          class="flex items-center gap-2.5 overflow-hidden"
-          in:fly|global={{ y: 8, duration: 200, easing: cubicOut }}
+          class="flex min-w-0 items-center gap-2"
+          in:fly|global={{ y: 6, duration: 160, easing: cubicOut }}
         >
-          <span class="h-3.5 w-1 flex-none rounded-full {band}"></span>
-          <p class="flex-none text-xs font-semibold text-ink">{message.msg}</p>
+          <span
+            aria-hidden="true"
+            class="h-[7px] w-[7px] flex-none rounded-full {dot}"
+          ></span>
+          <span class="flex-none text-xs font-semibold text-ink"
+            >{message.msg}</span
+          >
           {#if message.detail}
-            <p class="truncate text-xs text-ink-muted">{message.detail}</p>
+            <span class="truncate text-[11px] text-ink-muted"
+              >{message.detail}</span
+            >
+          {/if}
+          {#if message.action}
+            <button
+              type="button"
+              class="flex-none rounded bg-accent-soft px-2 py-0.5 text-[11px] font-semibold leading-none text-accent transition-colors hover:bg-accent hover:text-accent-content"
+              on:click={() => {
+                const run = message?.action?.run;
+                toast = undefined;
+                clearTimeout(timer);
+                run?.();
+              }}
+            >
+              {message.action.label}
+            </button>
           {/if}
         </div>
       {/key}
+    {:else if $currentSessionSaved}
+      <p class="flex min-w-0 items-center gap-1.5 text-xs text-ink-faint">
+        <span
+          aria-hidden="true"
+          class="h-1.5 w-1.5 flex-none rounded-full bg-accent/70"
+        ></span>
+        <span class="truncate">Change a tab before saving again</span>
+      </p>
     {/if}
   </div>
 </footer>

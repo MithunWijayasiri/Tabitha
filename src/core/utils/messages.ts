@@ -17,6 +17,12 @@ export type Message =
   | { message: "openWindow"; window: BrowserWindow; discarded?: boolean }
   | { message: "openTab"; tab: BrowserTab; discarded?: boolean }
   | { message: "restoreSession"; session: Session; discarded?: boolean }
+  | {
+      message: "restoreIntoWindow";
+      session: Session;
+      windowId: number;
+      discarded?: boolean;
+    }
   | { message: "scheduleAutoSave" };
 
 export function sendMessage(msg: Message) {

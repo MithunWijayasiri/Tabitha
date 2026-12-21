@@ -23,6 +23,6 @@
 
 <style lang="postcss">
   div {
-    @apply pointer-events-none select-none whitespace-nowrap rounded-md bg-tooltip px-2 py-1 text-sm font-medium text-tooltip-content;
+    @apply pointer-events-none select-none whitespace-nowrap rounded border border-keyline/20 bg-tooltip px-2 py-1 text-xs font-medium text-tooltip-content shadow-sm;
   }
 </style>

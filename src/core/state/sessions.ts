@@ -22,6 +22,7 @@ import {
   type Message,
 } from "@/core/utils";
 import { createCurrentSessionReader } from "./currentSession";
+import { createDeletedSessionUndo, type DeletedSession } from "./undoDelete";
 import browser from "webextension-polyfill";
 
 export const currentSession: Writable<Session> = writable();
@@ -34,6 +35,8 @@ export const sessions = (() => {
   const loaded = writable(false);
 
   const serialize = createSerializer();
+
+  const lastDeleted = createDeletedSessionUndo();
 
   const pending = writable(0);
 
@@ -128,6 +131,8 @@ export const sessions = (() => {
   }
 
   async function add(session: Session) {
+    lastDeleted.clear();
+
     await settings.init(); // lastSaved lives in storage - never compare against a default
 
     // Optional: a failed current-session read leaves the store undefined.
@@ -210,6 +215,8 @@ export const sessions = (() => {
   }
 
   async function addBackup(imported: Session[]) {
+    lastDeleted.clear();
+
     if (!imported.length) return;
 
     try {
@@ -231,6 +238,8 @@ export const sessions = (() => {
 
   async function put(target: Session) {
     if (!target.windows.length || !target.tabsNumber) return remove(target);
+
+    lastDeleted.clear();
 
     target.dateModified = Date.now();
 
@@ -297,6 +306,16 @@ export const sessions = (() => {
       return;
     }
 
+    lastDeleted.clear();
+
+    let snapshot: Session | undefined;
+
+    try {
+      snapshot = await sessionStore.hydrate(target);
+    } catch {
+      snapshot = undefined;
+    }
+
     try {
       await sessionStore.deleteSession(target);
     } catch (error) {
@@ -305,8 +324,12 @@ export const sessions = (() => {
       return;
     }
 
-    if (target.id === get(settings).lastSaved.id)
-      settings.changeSetting("lastSaved", { signature: "" });
+    const { lastSaved } = get(settings);
+    const clearedGuard = target.id === lastSaved.id ? lastSaved : undefined;
+
+    if (snapshot) lastDeleted.remember(snapshot, clearedGuard);
+
+    if (clearedGuard) settings.changeSetting("lastSaved", { signature: "" });
 
     // Re-resolved after the await: a dbChanged broadcast can replace the list mid-delete.
     update((sessions) => {
@@ -317,10 +340,56 @@ export const sessions = (() => {
       return remaining;
     });
 
-    notification.success_warning("Session deleted");
+    notification.set({
+      type: "warning",
+      msg: "Session deleted",
+      duration: 7000,
+      action: snapshot
+        ? {
+            label: "Undo",
+            run: () => queued(undoRemove),
+          }
+        : undefined,
+    });
+  }
+
+  async function undoRemove() {
+    let deleted: DeletedSession | undefined;
+
+    try {
+      deleted = await lastDeleted.restore((session) =>
+        sessionStore.saveSession(session),
+      );
+    } catch (error) {
+      notification.error("Undo failed", (error as Error).message);
+
+      return;
+    }
+
+    if (!deleted) return;
+
+    const restored = deleted.session;
+
+    // Only while still cleared: a save since the delete wrote a newer guard.
+    if (deleted.lastSaved && !get(settings).lastSaved.signature)
+      settings.changeSetting("lastSaved", deleted.lastSaved);
+
+    update((sessions) => {
+      sessions.push(toSummary(restored));
+
+      notify(sessions, restored.id);
+
+      return sessions;
+    });
+
+    await select(restored);
+
+    notification.success("Session restored");
   }
 
   async function removeAll() {
+    lastDeleted.clear();
+
     const length = get({ subscribe }).length;
 
     if (!length) {
@@ -406,6 +475,8 @@ export const sessions = (() => {
     const message = request as Message;
 
     if (message.message === "dbChanged") {
+      // Another context mutated the store; undoing now could resurrect over its change.
+      lastDeleted.clear();
       set(message.sessions);
 
       if (!message.selectedId) return;
@@ -421,6 +492,7 @@ export const sessions = (() => {
     put: (target: Session) => queued(() => put(target)),
     filter,
     remove: (target: SessionSummary) => queued(() => remove(target)),
+    undoRemove: () => queued(undoRemove),
     removeAll: () => queued(removeAll),
     removeTab: (windowIndex: number, tab?: BrowserTab) =>
       queued(() => deleteTab(windowIndex, tab)),

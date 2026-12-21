@@ -38,5 +38,11 @@
       class="text-sm text-ink-faint hover:text-danger"
       on:click={() => (value = "")}
     />
+  {:else}
+    <kbd
+      aria-hidden="true"
+      class="pointer-events-none select-none rounded border border-line/80 px-1 py-0.5 font-mono text-[9px] leading-none text-ink-faint"
+      >F</kbd
+    >
   {/if}
 </div>

@@ -4,17 +4,17 @@ Read before touching `tools/`, either vite config, or the manifest.
 
 ## Pipeline
 
-Two outputs into one `dist/`, run in parallel via `npm-run-all2` (`run-p`):
+Two outputs into `dist/chrome/` (Chromium) or `dist/firefox/` (Firefox), run in parallel via `npm-run-all2` (`run-p`):
 
-| Step               | Config                      | Produces                                                                       |
-| ------------------ | --------------------------- | ------------------------------------------------------------------------------ |
-| `build-web`        | `vite.config.ts`            | `popup` / `options` / `discarded` HTML + Svelte bundles + `dist/manifest.json` |
-| `build-background` | `vite.config.background.ts` | `src/background/background.js`, **IIFE**, single entry                         |
+| Step               | Config                      | Produces                                                                   |
+| ------------------ | --------------------------- | -------------------------------------------------------------------------- |
+| `build-web`        | `vite.config.ts`            | `popup` / `options` / `discarded` HTML + Svelte bundles + `manifest.json` |
+| `build-background` | `vite.config.background.ts` | `src/background/background.js`, **IIFE**, single entry                     |
 
 `tools/manifestPlugin.ts` attaches only to `build-web`; writes the manifest at `buildStart` from `tools/buildManifest.ts`. The only manifest writer.
 
-- `emptyOutDir: false` in both configs — they write `dist/` concurrently. Never enable it.
-- Prod manifest write uses flag `'wx'` → fails if `dist/manifest.json` exists. Every script prefixes `npm run clean`. Dev overwrites.
+- `emptyOutDir: false` in both configs — they write the target dir concurrently. Never enable it.
+- Prod manifest write uses flag `'wx'` → fails if `<outDir>/manifest.json` exists. Every script prefixes its target clean (`clean:chrome` / `clean:ff`). Dev overwrites.
 - Background stays IIFE — MV3 service worker output is bundled flat, not ESM-chunked.
 - `minify: 'terser'` in both configs. Vite 8's default oxc minifier DCEs svelte's lazy `init_operations` → black popup, `TypeError: Cannot read properties of undefined (reading 'call')`. Upstream unfixed; never revert to `'oxc'`.
 

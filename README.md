@@ -37,8 +37,8 @@ npm run build        # Chromium
 npm run build:ff     # Firefox
 ```
 
-- **Chrome, Edge, Opera** — open `chrome://extensions`, turn on Developer mode, click **Load unpacked**, pick `dist/`.
-- **Firefox** — open `about:debugging`, click **This Firefox**, then **Load Temporary Add-on**, pick any file in `dist/`.
+- **Chrome, Edge, Opera** — open `chrome://extensions`, turn on Developer mode, click **Load unpacked**, pick `dist/chrome/`.
+- **Firefox** — open `about:debugging`, click **This Firefox**, then **Load Temporary Add-on**, pick any file in `dist/firefox/`.
 
 Or let `web-ext` open a clean profile with it already loaded:
 
@@ -69,7 +69,7 @@ npm run lint     # prettier --check and eslint
 npm run test     # vitest
 ```
 
-`check`, `lint`, and `test` all have to pass. The dev build of `dist/` needs the Vite server running, so build with `npm run build` before handing the folder to anyone.
+`check`, `lint`, and `test` all have to pass. The dev build needs the Vite server running, so build with `npm run build` or `npm run build:ff` before handing the folder to anyone.
 
 Svelte 5, TypeScript, Vite 8, UnoCSS, `idb`, `webextension-polyfill`. `CLAUDE.md` covers the build pipeline and architecture.
 

@@ -51,16 +51,16 @@
 
 <div class="flex flex-col">
   {#each Object.keys($settings.tags) as tagName (tagName)}
-    <div class="flex items-center gap-4 border-t border-line py-3">
+    <div class="flex flex-wrap items-center gap-4 border-t border-line py-3">
       <input
         type="text"
         value={tagName}
         minlength="1"
-        maxlength="12"
+        maxlength="15"
         aria-label="Tag name"
         on:input={(ev) => onInput(ev, tagName)}
         on:change={(ev) => onChange(ev, tagName)}
-        class="w-32 flex-none border-b border-line bg-transparent px-1 pb-1 text-sm font-medium outline-none focus:border-accent"
+        class="w-32 flex-none rounded border border-line bg-field px-2 py-1 text-sm font-medium text-ink outline-none focus:border-accent"
       />
 
       <ColorInput
@@ -95,15 +95,15 @@
     </div>
   {/each}
 
-  <div class="flex items-center gap-4 border-t border-line py-3">
+  <div class="flex flex-wrap items-center gap-4 border-t border-line pt-3">
     <input
       type="text"
       bind:value={addedTag.name}
       minlength="1"
-      maxlength="12"
+      maxlength="15"
       placeholder="New tag"
       aria-label="New tag name"
-      class="w-32 flex-none border-b border-line bg-transparent px-1 pb-1 text-sm font-medium outline-none placeholder:font-normal placeholder:text-ink-faint focus:border-accent"
+      class="w-32 flex-none rounded border border-line bg-field px-2 py-1 text-sm font-medium text-ink outline-none placeholder:font-normal placeholder:text-ink-faint focus:border-accent"
     />
 
     <ColorInput bind:color={addedTag.bgColor}>Background</ColorInput>
