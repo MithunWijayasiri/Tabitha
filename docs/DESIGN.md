@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Tabitha Poster
-description: Landing page identity for the Tabitha browser extension. A 1950s advertising plate derived from assets/github-banner.png. Scope is docs/index.html only — the extension UI has its own token set in uno.config.ts.
+description: Landing page identity for the Tabitha browser extension. A 1950s advertising plate derived from assets/github-banner.png. Scope is sites/index.html only — the extension UI has its own token set in uno.config.ts.
 colors:
   pine: "#2c7a6b"
   pine-deep: "#0e5d51"
@@ -286,7 +286,7 @@ Everything motion-related lives inside `@media (prefers-reduced-motion: no-prefe
 
 **Do**
 
-- Keep the page a single self-contained `docs/index.html`. Inline all CSS and JS.
+- Keep the page a single self-contained `sites/index.html`. Inline all CSS and JS.
 - Load only Google Fonts (Inter, Lobster Two, Oswald) over the network. Nothing else.
 - Verify every factual claim against the source before shipping it. Shortcut counts come from `README.md`, palette commands from `CommandPalette.svelte`, permissions from `tools/constants.ts`, session naming from `src/background/background.ts`.
 - Keep the ALPHA / export-before-update warning visible in the hero.
