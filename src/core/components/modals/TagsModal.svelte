@@ -6,8 +6,17 @@
   import { defaultTagStyle } from "@/core/constants";
 
   export let open = false;
+  /** Tag of the session being edited; preselected and removable. */
+  export let current: string | undefined = undefined;
 
   let selectVal = "createANewTag";
+
+  $: if (open) preselect();
+
+  // A function so only `open` re-runs it: a settings change must not undo the user's pick.
+  function preselect() {
+    selectVal = current && $settings.tags[current] ? current : "createANewTag";
+  }
 
   let tag = { name: "", ...defaultTagStyle };
 
@@ -24,11 +33,13 @@
 
   $: creating = selectVal === "createANewTag";
 
-  const dispatch = createEventDispatcher<{ tagSubmit: string }>();
+  const dispatch = createEventDispatcher<{ tagSubmit: string | undefined }>();
 </script>
 
 <Modal bind:open width="22rem">
-  <svelte:fragment slot="header">Add a tag</svelte:fragment>
+  <svelte:fragment slot="header"
+    >{current ? "Change tag" : "Add a tag"}</svelte:fragment
+  >
 
   <form
     slot="content"
@@ -100,8 +111,23 @@
         textColor={tag.textColor}
       />
 
+      {#if current}
+        <button
+          type="button"
+          class="ml-auto rounded border border-line px-3 py-1.5 text-xs font-semibold text-ink-muted hover:bg-panel-alt hover:text-danger"
+          on:click={() => {
+            dispatch("tagSubmit", undefined);
+            open = false;
+          }}
+        >
+          Remove tag
+        </button>
+      {/if}
+
       <button
-        class="ml-auto rounded bg-accent px-4 py-1.5 text-xs font-semibold text-accent-content hover:bg-accent-focus disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-faint"
+        class="{current
+          ? ''
+          : 'ml-auto'} rounded bg-accent px-4 py-1.5 text-xs font-semibold text-accent-content hover:bg-accent-focus disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-faint"
         disabled={creating && !tag.name.trim()}
       >
         {creating ? "Add tag" : "Apply tag"}

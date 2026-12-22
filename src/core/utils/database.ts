@@ -168,6 +168,21 @@ class SessionStore {
     return patched;
   }
 
+  /** Retags every session carrying `from` in one transaction, untagging when `to` is omitted; returns the updated records. */
+  async replaceTag(from: string, to?: string) {
+    const db = await this.db;
+    const tx = db.transaction("sessions", "readwrite");
+    const stored = await tx.store.index("tag").getAll(from);
+    const renamed = stored.map((session) => ({ ...session, tag: to }));
+
+    await Promise.all([
+      ...renamed.map((session) => tx.store.put(session)),
+      tx.done,
+    ]);
+
+    return renamed;
+  }
+
   async deleteSession(session: SessionSummary) {
     const db = await this.db;
 

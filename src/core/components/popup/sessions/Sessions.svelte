@@ -119,6 +119,7 @@
 
 <TagsModal
   bind:open={tagsShow}
+  current={tagTarget?.tag}
   on:tagSubmit={(event) => {
     if (!tagTarget || tagTarget.id === "current") return;
 

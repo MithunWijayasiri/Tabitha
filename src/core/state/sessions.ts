@@ -324,6 +324,35 @@ export const sessions = (() => {
     notification.success_info("Session updated");
   }
 
+  async function replaceTag(from: string, to?: string) {
+    lastDeleted.clear();
+
+    let renamed: Session[];
+
+    try {
+      renamed = await sessionStore.replaceTag(from, to);
+    } catch (error) {
+      notification.error("Tag update failed", (error as Error).message);
+
+      return false;
+    }
+
+    const byId = new Map(
+      renamed.map((session) => [session.id, toSummary(session)]),
+    );
+
+    update((sessions) => {
+      const next = sessions.map((session) => byId.get(session.id) ?? session);
+
+      // The selection is re-read so an open view drops the old tag name.
+      notify(next, get(settings).selectionId);
+
+      return next;
+    });
+
+    return true;
+  }
+
   let timeout: NodeJS.Timeout;
 
   async function filter(query: string) {
@@ -545,6 +574,8 @@ export const sessions = (() => {
     put: (target: Session) => queued(() => put(target)),
     patch: (id: UUID, fields: Partial<Pick<Session, "title" | "tag">>) =>
       queued(() => patch(id, fields)),
+    replaceTag: (from: string, to?: string) =>
+      queued(() => replaceTag(from, to)),
     filter,
     remove: (target: SessionSummary) => queued(() => remove(target)),
     undoRemove: () => queued(undoRemove),

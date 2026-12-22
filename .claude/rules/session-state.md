@@ -40,4 +40,5 @@ Lists hold hundreds of tabs; windows must never be resident in list context.
 - `Session` — adds `windows`. Held only by `sessions.selection` and `currentSession`.
 - `iterateSessions`/`filterSessions` return summaries; `sessionStore.hydrate` is the only route to windows; `sessions.put()` takes a `Session`, stores a summary.
 - Title/tag edits → `sessions.patch(id, fields)`: merges into the stored record in one transaction. `put` of a pre-modal snapshot would restore tabs another context removed, or recreate a session it deleted.
+- Tag rename/delete → `sessions.replaceTag(from, to?)`: the settings key and every session tagged `from` change together, else the old name lives on as a tag. `Autosave` sessions are never retagged — pruning deletes by that name.
 - Trusting a list item to have `windows` reintroduces the memory regression.

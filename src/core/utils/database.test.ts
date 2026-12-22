@@ -83,6 +83,31 @@ describe("patchSession", () => {
   });
 });
 
+describe("replaceTag", () => {
+  it("retags every session found under the old name", async () => {
+    const getAll = vi.fn(async () => [{ id: "a", tag: "Old" }]);
+    const put = vi.fn(async () => {});
+
+    (sessionStore as unknown as { dbPromise: unknown }).dbPromise =
+      Promise.resolve({
+        transaction: () => ({
+          store: { index: () => ({ getAll }), put },
+          done: Promise.resolve(),
+        }),
+      });
+
+    const renamed = await sessionStore.replaceTag("Old", "New");
+
+    expect(getAll).toHaveBeenCalledWith("Old");
+    expect(put).toHaveBeenCalledWith({ id: "a", tag: "New" });
+    expect(renamed).toEqual([{ id: "a", tag: "New" }]);
+
+    await sessionStore.replaceTag("Old");
+
+    expect(put).toHaveBeenLastCalledWith({ id: "a", tag: undefined });
+  });
+});
+
 describe("upgradeSessions", () => {
   it("backfills sites for records saved before v3", async () => {
     const session = {
