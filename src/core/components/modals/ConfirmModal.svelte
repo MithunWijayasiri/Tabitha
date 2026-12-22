@@ -15,7 +15,10 @@
 <Modal bind:open>
   <svelte:fragment slot="header">{title}</svelte:fragment>
 
-  <p slot="content" class="max-w-[26rem] text-sm text-ink-muted">
+  <p
+    slot="content"
+    class="max-w-[26rem] whitespace-pre-line text-sm text-ink-muted"
+  >
     {message}
   </p>
 

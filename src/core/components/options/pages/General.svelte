@@ -17,6 +17,16 @@
 
   let resetShow = false;
 
+  const resetMessage = [
+    "These will reset:",
+    "• Theme and colours",
+    "• All options, including the address filter",
+    "• Autosave (turns off)",
+    "• Tag list and tag colours",
+    "",
+    "Your saved sessions stay.",
+  ].join("\n");
+
   // Background reads the timer from storage: the write must land first.
   async function reschedule(stored: Promise<void>) {
     await stored;
@@ -187,7 +197,7 @@ file:///*/*`}
 <ConfirmModal
   bind:open={resetShow}
   title="Reset all settings"
-  message="Put every setting back to its default? Your saved sessions are kept."
+  message={resetMessage}
   confirmLabel="Reset"
   on:confirm={() => {
     reschedule(settings.clear());
