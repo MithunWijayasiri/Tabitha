@@ -30,6 +30,7 @@ describe("createTab on Firefox", () => {
   it("never asks for a pinned tab unloaded", async () => {
     await createTab({ ...tab, pinned: true }, undefined, true);
 
+    expect(create.mock.lastCall![0]).toHaveProperty("pinned", true);
     expect(create.mock.lastCall![0]).not.toHaveProperty("discarded");
     expect(create.mock.lastCall![0]).not.toHaveProperty("title");
   });

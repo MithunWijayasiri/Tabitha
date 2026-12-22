@@ -37,7 +37,8 @@
 
   function open(event: MouseEvent) {
     // Modified clicks keep the browser's own link behaviour.
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+      return;
 
     event.preventDefault();
 
