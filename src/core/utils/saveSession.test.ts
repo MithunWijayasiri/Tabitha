@@ -165,6 +165,21 @@ describe("saveSession", () => {
     }
   });
 
+  it("reports the save when only the broadcast failed", async () => {
+    const ports = makePorts({
+      notify: vi.fn(async () => {
+        throw new Error("read failed");
+      }),
+    });
+
+    const result = await createSaveSession(ports)({
+      source: "autosave",
+      title: "Autosave",
+    });
+
+    expect(result.status).toBe("saved");
+  });
+
   it("skips an empty session without persisting", async () => {
     const ports = makePorts({ getSession: vi.fn(async () => liveSession([])) });
     const saveSession = createSaveSession(ports);

@@ -74,6 +74,16 @@ export const sessions = (() => {
     },
 
     watch: (events) => {
+      let scope = get(settings).currentWindowOnly;
+
+      const unsubscribe = settings.subscribe(({ currentWindowOnly }) => {
+        if (currentWindowOnly === scope) return;
+
+        scope = currentWindowOnly;
+
+        events.changed();
+      });
+
       browser.windows.onFocusChanged.addListener(events.changed);
       browser.tabs.onCreated.addListener(events.changed);
       browser.tabs.onUpdated.addListener(events.changed);
@@ -83,6 +93,7 @@ export const sessions = (() => {
       browser.tabs.onRemoved.addListener(events.removed);
 
       return () => {
+        unsubscribe();
         browser.windows.onFocusChanged.removeListener(events.changed);
         browser.tabs.onCreated.removeListener(events.changed);
         browser.tabs.onUpdated.removeListener(events.changed);

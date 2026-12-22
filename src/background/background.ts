@@ -37,10 +37,11 @@ async function createTimer() {
     });
 }
 
-createTimer();
-
-// Autosave and context-menu saves both read a save guard, then write it back.
+// Autosave and context-menu saves both read a save guard, then write it back;
+// overlapping timer updates could clear an alarm the later one relies on.
 const serialize = createSerializer();
+
+serialize(createTimer);
 
 browser.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name !== "tabitha-autosave") return;
@@ -48,34 +49,37 @@ browser.alarms.onAlarm.addListener((alarm) => {
   serialize(async () => {
     if (!(await getStorageItem("autoSave", autoSaveDefaults.autoSave))) return;
 
+    let saved;
+
     try {
-      const { status } = await saveSession({
+      saved = await saveSession({
         source: "autosave",
         title: "Autosave",
         tag: "Autosave",
       });
-
-      // Prune only behind a new autosave: older ones go once a newer copy exists.
-      if (status !== "saved") return;
     } catch (error) {
       log.error("autosave failed:", error);
 
       return;
     }
 
-    const [count, { autoSaveReplace, autoSaveMaxSessions, selectionId }] =
-      await Promise.all([
-        sessionStore.getAutosavedCount(),
-        getStorage({ ...autoSaveDefaults, selectionId: "current" } as Settings),
-      ]);
+    // Prune only behind a new autosave: older ones go once a newer copy exists.
+    if (saved.status !== "saved") return;
 
-    const limit = autoSaveReplace ? 1 : autoSaveMaxSessions;
+    const { autoSaveReplace, autoSaveMaxSessions } = await getStorage(
+      autoSaveDefaults as Settings,
+    );
+
+    const pruned = await sessionStore.pruneAutosaves(
+      autoSaveReplace ? 1 : autoSaveMaxSessions,
+      saved.session.id,
+    );
 
     // Only a prune is left to announce: saveSession broadcasts its own save, and
     // a broadcast without a change would drop a pending undo in open views.
-    if (count <= limit) return;
+    if (!pruned) return;
 
-    await sessionStore.deleteLastAutosavedSession(count - limit);
+    const selectionId = await getStorageItem("selectionId", "current");
 
     await sessionStore.iterateSessions("dateSaved", (sessions) => {
       sendMessage({ message: "dbChanged", sessions, selectedId: selectionId });
@@ -162,7 +166,7 @@ browser.runtime.onMessage.addListener((request: unknown) => {
     }
 
     case "scheduleAutoSave": {
-      createTimer();
+      serialize(createTimer);
       break;
     }
   }

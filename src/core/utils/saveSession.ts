@@ -138,7 +138,12 @@ export function createSaveSession(ports: SaveSessionPorts) {
     else if (guardKey === "lastSaved")
       await ports.setStorage({ lastSaved: { id: generated.id, signature } });
 
-    await ports.notify();
+    try {
+      await ports.notify();
+    } catch (error) {
+      // The session is stored: rejecting would report a failed save.
+      log.error("notify failed after save:", error);
+    }
 
     return { status: "saved", session: generated };
   };

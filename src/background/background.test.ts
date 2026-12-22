@@ -7,8 +7,7 @@ const mocks = vi.hoisted(() => ({
   createAlarm: vi.fn(),
   clearAlarm: vi.fn(),
   saveSession: vi.fn(),
-  getAutosavedCount: vi.fn(),
-  deleteLastAutosavedSession: vi.fn(),
+  pruneAutosaves: vi.fn(),
   iterateSessions: vi.fn(),
 }));
 
@@ -65,8 +64,11 @@ beforeEach(() => {
   vi.resetModules();
   vi.resetAllMocks();
 
-  mocks.saveSession.mockResolvedValue({ status: "saved" });
-  mocks.getAutosavedCount.mockResolvedValue(6);
+  mocks.saveSession.mockResolvedValue({
+    status: "saved",
+    session: { id: "new" },
+  });
+  mocks.pruneAutosaves.mockResolvedValue(true);
 });
 
 describe("autosave alarm", () => {
@@ -83,7 +85,7 @@ describe("autosave alarm", () => {
   it("keeps one autosave by default", async () => {
     await fireAutosave({ "tabitha.autoSave": true });
 
-    expect(mocks.deleteLastAutosavedSession).toHaveBeenCalledWith(5);
+    expect(mocks.pruneAutosaves).toHaveBeenCalledWith(1, "new");
   });
 
   it("keeps autoSaveMaxSessions when replacing is off", async () => {
@@ -93,7 +95,7 @@ describe("autosave alarm", () => {
       "tabitha.autoSaveMaxSessions": 4,
     });
 
-    expect(mocks.deleteLastAutosavedSession).toHaveBeenCalledWith(2);
+    expect(mocks.pruneAutosaves).toHaveBeenCalledWith(4, "new");
   });
 
   it("deletes nothing when no new autosave was written", async () => {
@@ -104,6 +106,6 @@ describe("autosave alarm", () => {
     await fireAutosave({ "tabitha.autoSave": true });
 
     expect(mocks.saveSession).toHaveBeenCalledTimes(2);
-    expect(mocks.deleteLastAutosavedSession).not.toHaveBeenCalled();
+    expect(mocks.pruneAutosaves).not.toHaveBeenCalled();
   });
 });

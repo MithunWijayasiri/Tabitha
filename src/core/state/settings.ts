@@ -115,8 +115,8 @@ export const settings = (() => {
     subscribe,
     init,
     changeSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
-      setStorage({ [key]: value } as Partial<Settings>).catch((error) =>
-        log.error("storage set failed:", error),
+      const stored = setStorage({ [key]: value } as Partial<Settings>).catch(
+        (error) => log.error("storage set failed:", error),
       );
 
       update((settings: Settings) => {
@@ -124,6 +124,8 @@ export const settings = (() => {
 
         return settings;
       });
+
+      return stored;
     },
     clear,
   };
