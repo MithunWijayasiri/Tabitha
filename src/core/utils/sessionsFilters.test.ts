@@ -136,6 +136,16 @@ describe("filterWindowTabs", () => {
     expect(filterWindowTabs(tabs, "missing")).toEqual([]);
   });
 
+  it("ignores non-string urls while keeping title matching", () => {
+    const malformed = {
+      ...tabs[0]!,
+      url: 123 as unknown as string,
+    };
+
+    expect(matchesTabQuery(malformed, "missing")).toBe(false);
+    expect(matchesTabQuery(malformed, "svelte")).toBe(true);
+  });
+
   it("handles undefined tab arrays", () => {
     expect(filterWindowTabs(undefined, "docs")).toEqual([]);
   });
