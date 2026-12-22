@@ -218,6 +218,31 @@ describe("replaceTag", () => {
   });
 });
 
+describe("saveSessions", () => {
+  it("adds only the ids that are not stored yet", async () => {
+    const stored = new Set(["a"]);
+    const add = vi.fn(async ({ id }: Session) => stored.add(id));
+
+    (sessionStore as unknown as { dbPromise: unknown }).dbPromise =
+      Promise.resolve({
+        transaction: () => ({
+          store: {
+            getKey: async (id: string) => (stored.has(id) ? id : undefined),
+            add,
+          },
+          done: Promise.resolve(),
+        }),
+      });
+
+    const records = ["a", "b", "b"].map((id) => ({ id }) as unknown as Session);
+
+    const added = await sessionStore.saveSessions(records);
+
+    expect(added.map(({ id }) => id)).toEqual(["b"]);
+    expect(add).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("upgradeSessions", () => {
   it("backfills sites for records saved before v3", async () => {
     const session = {

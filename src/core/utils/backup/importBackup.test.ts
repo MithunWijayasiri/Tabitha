@@ -46,6 +46,14 @@ describe("importBackup", () => {
     expect(sessions.addBackup).not.toHaveBeenCalled();
   });
 
+  it("resets the input so the same file can be chosen again", async () => {
+    const event = fileEvent("backup.zip");
+
+    await importBackup(event);
+
+    expect((event.target as HTMLInputElement).value).toBe("");
+  });
+
   it("writes decoded sessions through the sessions store", async () => {
     const decoded = [{ id: "a" }] as unknown as Session[];
 

@@ -20,7 +20,8 @@ export const filterOptions: Writable<FilterOptions> = writable({
 export const settings = (() => {
   let loaded: Promise<Settings>;
 
-  const defaultSettings: Settings = {
+  // A factory: the store mutates its values in place (tags), so defaults are never shared.
+  const defaultSettings = (): Settings => ({
     popupView: true,
     theme: "system",
     accentColor: "",
@@ -41,9 +42,9 @@ export const settings = (() => {
     updated: false,
     lastSaved: { signature: "" },
     lastAutoSaved: "",
-  };
+  });
 
-  const { subscribe, set, update } = writable(defaultSettings);
+  const { subscribe, set, update } = writable(defaultSettings());
 
   init();
 
@@ -55,11 +56,11 @@ export const settings = (() => {
       return;
     }
 
-    loaded = getStorage(defaultSettings);
+    loaded = getStorage(defaultSettings());
 
     const stored = await loaded;
 
-    const settings = { ...defaultSettings, ...stored };
+    const settings = { ...defaultSettings(), ...stored };
 
     set(settings);
 
@@ -92,7 +93,9 @@ export const settings = (() => {
 
         (settings[key as keyof Settings] as Settings[keyof Settings]) =
           (changes[change]?.newValue ??
-            defaultSettings[key as keyof Settings]) as Settings[keyof Settings];
+            defaultSettings()[
+              key as keyof Settings
+            ]) as Settings[keyof Settings];
 
         if (key === "sortMethod" || key === "tagsFilter")
           filterOptions.update((val) => {
@@ -115,8 +118,14 @@ export const settings = (() => {
     subscribe,
     init,
     changeSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
-      const stored = setStorage({ [key]: value } as Partial<Settings>).catch(
-        (error) => log.error("storage set failed:", error),
+      // Chromium ignores an undefined value in set(): unsetting means removing the key.
+      const write =
+        value === undefined
+          ? storage.local.remove(STORAGE_PREFIX + key)
+          : setStorage({ [key]: value } as Partial<Settings>);
+
+      const stored = write.catch((error) =>
+        log.error("storage set failed:", error),
       );
 
       update((settings: Settings) => {

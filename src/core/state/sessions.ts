@@ -241,25 +241,34 @@ export const sessions = (() => {
   }
 
   async function addBackup(imported: Session[]) {
-    lastDeleted.clear();
-
     if (!imported.length) return;
 
+    let added: Session[];
+
     try {
-      await sessionStore.saveSessions(imported);
+      added = await sessionStore.saveSessions(imported);
     } catch (error) {
       notification.error("Import failed", (error as Error).message);
 
       return;
     }
 
-    update((sessions) => {
-      const merged = [...sessions, ...imported.map(toSummary)];
+    // Nothing added: a broadcast would still drop other contexts' delete undo.
+    if (added.length) {
+      lastDeleted.clear();
 
-      notify(merged);
+      update((sessions) => {
+        const merged = [...sessions, ...added.map(toSummary)];
 
-      return merged;
-    });
+        notify(merged);
+
+        return merged;
+      });
+    }
+
+    notification.success(
+      `Imported ${added.length}, skipped ${imported.length - added.length}`,
+    );
   }
 
   async function put(target: Session) {
