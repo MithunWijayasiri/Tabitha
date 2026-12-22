@@ -207,24 +207,31 @@ class SessionStore {
     return db.count("sessions");
   }
 
-  async getAutosavedCount() {
+  /** Deletes the oldest autosaves beyond `limit`, never `keepId`; resolves to whether any went. */
+  async pruneAutosaves(limit: number, keepId: Session["id"]) {
     const db = await this.db;
+    // Counted in the deleting transaction: another context may delete one in between.
+    const tx = db.transaction("sessions", "readwrite");
 
-    return db.countFromIndex("sessions", "tag", "Autosave");
-  }
+    let excess = (await tx.store.index("tag").count("Autosave")) - limit;
 
-  async deleteLastAutosavedSession(count: number = 1) {
-    const db = await this.db;
-    const tx = db.transaction("sessions", "readwrite").store.index("dateSaved");
+    if (excess <= 0) return false;
 
-    for await (const cursor of tx.iterate(null, "next")) {
-      if (cursor.value.tag === "Autosave") {
-        cursor.delete();
+    for await (const cursor of tx.store.index("dateSaved").iterate()) {
+      const { id, tag } = cursor.value;
 
-        count--;
-        if (!count) break;
-      }
+      // By id, not date: a clock moved backwards dates the new save before the old one.
+      if (tag !== "Autosave" || id === keepId) continue;
+
+      await cursor.delete();
+
+      excess--;
+      if (excess <= 0) break;
     }
+
+    await tx.done;
+
+    return true;
   }
 
   async deleteSessions() {

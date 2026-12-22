@@ -1,12 +1,28 @@
 <script lang="ts">
-  import browser from "webextension-polyfill";
   import { settings } from "@/core/state";
-  import { Switch, Section, ConfirmModal } from "@/core/components";
+  import { Choice, Switch, Section, ConfirmModal } from "@/core/components";
   import { handleFilterListChange, sendMessage } from "@/core/utils";
 
   $: urlList = $settings.urlFilterList?.join("\n") ?? "";
 
+  const currentScopes = [
+    { value: false, label: "All windows" },
+    { value: true, label: "This window only" },
+  ];
+
+  const autoSaveModes = [
+    { value: true, label: "Replace last" },
+    { value: false, label: "Keep several" },
+  ];
+
   let resetShow = false;
+
+  // Background reads the timer from storage: the write must land first.
+  async function reschedule(stored: Promise<void>) {
+    await stored;
+
+    sendMessage({ message: "scheduleAutoSave" });
+  }
 
   function clampSetting(
     event: Event & { currentTarget: HTMLInputElement },
@@ -21,7 +37,7 @@
 
     event.currentTarget.value = String(value);
 
-    settings.changeSetting(key, value);
+    return settings.changeSetting(key, value);
   }
 </script>
 
@@ -33,6 +49,15 @@
     on:change={() => {
       settings.changeSetting("popupView", !$settings.popupView);
     }}
+  />
+
+  <Choice
+    title="Current session shows"
+    description="Save follows this choice. Autosave always covers every window."
+    options={currentScopes}
+    value={$settings.currentWindowOnly}
+    on:select={(event) =>
+      settings.changeSetting("currentWindowOnly", event.detail)}
   />
 </Section>
 
@@ -74,66 +99,68 @@ file:///*/*`}
   </label>
 </Section>
 
-<Section title="Automatic saving">
+<Section title="Autosave">
   <Switch
-    title="Save the current session on a timer"
+    title="Autosave"
+    description="Saves all open windows in the background."
     checked={$settings.autoSave}
-    on:change={() => {
-      settings.changeSetting("autoSave", !$settings.autoSave);
-
-      if ($settings.autoSave) sendMessage({ message: "scheduleAutoSave" });
-      else browser.alarms.clear("tabitha-autosave");
-    }}
+    on:change={() =>
+      reschedule(settings.changeSetting("autoSave", !$settings.autoSave))}
   />
 
-  <label
-    class="flex items-center gap-4 border-t border-line py-3 {$settings.autoSave
-      ? ''
-      : 'opacity-50'}"
-  >
-    <span class="flex-1">
-      <span class="block text-sm font-medium text-ink"
-        >Automatic saves to keep</span
-      >
-      <span class="mt-1 block text-xs text-ink-faint"
-        >The oldest one is dropped when the limit is reached. Maximum 15.</span
-      >
-    </span>
-    <input
-      type="number"
-      class="h-8 w-16 flex-none rounded border border-line bg-field text-center text-sm font-medium text-ink outline-none focus:border-accent"
-      min="1"
-      max="15"
-      value={$settings.autoSaveMaxSessions}
-      on:change={(event) => clampSetting(event, "autoSaveMaxSessions", 1, 15)}
-      disabled={!$settings.autoSave}
+  {#if $settings.autoSave}
+    <Choice
+      title="When a new autosave is made"
+      description={$settings.autoSaveReplace
+        ? "Replace last keeps only the newest one."
+        : "Keep several builds up a short history."}
+      options={autoSaveModes}
+      value={$settings.autoSaveReplace}
+      on:select={(event) =>
+        settings.changeSetting("autoSaveReplace", event.detail)}
     />
-  </label>
 
-  <label
-    class="flex items-center gap-4 border-t border-line py-3 {$settings.autoSave
-      ? ''
-      : 'opacity-50'}"
-  >
-    <span class="flex-1">
-      <span class="block text-sm font-medium text-ink"
-        >Minutes between saves</span
-      >
-      <span class="mt-1 block text-xs text-ink-faint">One minute or more.</span>
-    </span>
-    <input
-      type="number"
-      class="h-8 w-16 flex-none rounded border border-line bg-field text-center text-sm font-medium text-ink outline-none focus:border-accent"
-      min="1"
-      value={$settings.autoSaveTimer}
-      on:change={(event) => {
-        clampSetting(event, "autoSaveTimer", 1, 1440);
+    {#if !$settings.autoSaveReplace}
+      <label class="flex items-center gap-4 border-t border-line py-3">
+        <span class="flex-1">
+          <span class="block text-sm font-medium text-ink"
+            >Autosaves to keep</span
+          >
+          <span class="mt-1 block text-xs text-ink-faint"
+            >The oldest is deleted at the limit. 1 to 15.</span
+          >
+        </span>
+        <input
+          type="number"
+          class="h-8 w-16 flex-none rounded border border-line bg-field text-center text-sm font-medium text-ink outline-none focus:border-accent"
+          min="1"
+          max="15"
+          value={$settings.autoSaveMaxSessions}
+          on:change={(event) =>
+            clampSetting(event, "autoSaveMaxSessions", 1, 15)}
+        />
+      </label>
+    {/if}
 
-        sendMessage({ message: "scheduleAutoSave" });
-      }}
-      disabled={!$settings.autoSave}
-    />
-  </label>
+    <label class="flex items-center gap-4 border-t border-line py-3">
+      <span class="flex-1">
+        <span class="block text-sm font-medium text-ink">Save every</span>
+        <span class="mt-1 block text-xs text-ink-faint"
+          >1 to 1440. Skipped if no tabs changed.</span
+        >
+      </span>
+      <input
+        type="number"
+        class="h-8 w-16 flex-none rounded border border-line bg-field text-center text-sm font-medium text-ink outline-none focus:border-accent"
+        min="1"
+        max="1440"
+        value={$settings.autoSaveTimer}
+        on:change={(event) =>
+          reschedule(clampSetting(event, "autoSaveTimer", 1, 1440))}
+      />
+      <span class="text-xs text-ink-muted">minutes</span>
+    </label>
+  {/if}
 </Section>
 
 <Section title="Restoring sessions">
@@ -163,7 +190,7 @@ file:///*/*`}
   message="Put every setting back to its default? Your saved sessions are kept."
   confirmLabel="Reset"
   on:confirm={() => {
-    settings.clear();
+    reschedule(settings.clear());
     resetShow = false;
   }}
 />

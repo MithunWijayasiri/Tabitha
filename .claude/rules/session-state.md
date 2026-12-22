@@ -27,11 +27,14 @@ Every `sessions` mutation goes through one FIFO queue (`createSerializer`, `seri
 - Owned by `currentSession.ts`; browser effects injected as ports (tested in `currentSession.test.ts`). `sessions.ts` wires real ports.
 - `ready` settles after the first read attempt, failure included — gating on success hangs `load()` forever.
 - Failed read → `undefined`; every `get(currentSession)` reader guards.
+- `settings.currentWindowOnly` scopes the live read and popup saves alike (`getSession` second argument) — one without the other saves tabs the view doesn't show. Background saves ignore it: they have no window of their own.
+- `getTabs` drops Tabitha's own pages and tabs without a URL (not restorable); `getSession` drops windows left without tabs → live windows can be missing from `currentSession`.
 
 ## `selection`
 
 - `selectById` hydrates async; request counter → last request wins. Returns `true` only when the requested session landed; `select` broadcasts only then.
 - Missing record or failed read → `fallBackToCurrent`: this view only, no broadcast, no `selectionId` write — a local read error must not replace the selection other contexts share. "Is current selected?" → check `selection`, not `settings.selectionId`.
+- Views open on the current session: `load()` resets `selectionId`, which only keeps already open views in step.
 - `loaded` → `true` only after a full read; `TagFilter` resets the shared tag filter when a loaded list lacks the tag.
 - Updating the already selected session → `selection.set`, not `selectById` — that supersedes a newer selection still hydrating.
 

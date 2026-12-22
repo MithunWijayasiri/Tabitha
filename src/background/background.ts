@@ -6,7 +6,7 @@ import {
   restoreSessionIntoWindow,
 } from "./utils/browser";
 import { sessionStore } from "@/core/utils/database";
-import { getStorage, setStorage } from "@/core/utils/storage";
+import { getStorage, getStorageItem, setStorage } from "@/core/utils/storage";
 import { log } from "@/core/utils/log";
 import { formatTimestamp } from "@/core/utils/formatTimestamp";
 import { saveSession } from "@/core/utils/saveSession";
@@ -21,48 +21,65 @@ async function createTimer() {
     browser.alarms.get("tabitha-autosave"),
   ]);
 
+  // The alarm lives outside storage: "Reset all settings" turns autosave off but leaves it.
+  if (!settings.autoSave) {
+    await browser.alarms.clear("tabitha-autosave");
+
+    return;
+  }
+
   if (
-    settings.autoSave &&
-    (typeof alarm === "undefined" ||
-      alarm.periodInMinutes !== settings.autoSaveTimer)
+    typeof alarm === "undefined" ||
+    alarm.periodInMinutes !== settings.autoSaveTimer
   )
     browser.alarms.create("tabitha-autosave", {
       periodInMinutes: settings.autoSaveTimer,
     });
 }
 
-createTimer();
-
-// Autosave and context-menu saves both read a save guard, then write it back.
+// Autosave and context-menu saves both read a save guard, then write it back;
+// overlapping timer updates could clear an alarm the later one relies on.
 const serialize = createSerializer();
+
+serialize(createTimer);
 
 browser.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name !== "tabitha-autosave") return;
 
   serialize(async () => {
+    if (!(await getStorageItem("autoSave", autoSaveDefaults.autoSave))) return;
+
+    let saved;
+
     try {
-      await saveSession({
+      saved = await saveSession({
         source: "autosave",
         title: "Autosave",
         tag: "Autosave",
       });
     } catch (error) {
       log.error("autosave failed:", error);
+
+      return;
     }
 
-    const [count, { autoSaveMaxSessions, selectionId }] = await Promise.all([
-      sessionStore.getAutosavedCount(),
-      getStorage({
-        autoSaveMaxSessions: autoSaveDefaults.autoSaveMaxSessions,
-        selectionId: "current",
-      } as Settings),
-    ]);
+    // Prune only behind a new autosave: older ones go once a newer copy exists.
+    if (saved.status !== "saved") return;
+
+    const { autoSaveReplace, autoSaveMaxSessions } = await getStorage(
+      autoSaveDefaults as Settings,
+    );
+
+    const pruned = await sessionStore.pruneAutosaves(
+      autoSaveReplace ? 1 : autoSaveMaxSessions,
+      saved.session.id,
+    );
 
     // Only a prune is left to announce: saveSession broadcasts its own save, and
     // a broadcast without a change would drop a pending undo in open views.
-    if (count <= autoSaveMaxSessions) return;
+    if (!pruned) return;
 
-    await sessionStore.deleteLastAutosavedSession(count - autoSaveMaxSessions);
+    const selectionId = await getStorageItem("selectionId", "current");
 
     await sessionStore.iterateSessions("dateSaved", (sessions) => {
       sendMessage({ message: "dbChanged", sessions, selectedId: selectionId });
@@ -149,7 +166,7 @@ browser.runtime.onMessage.addListener((request: unknown) => {
     }
 
     case "scheduleAutoSave": {
-      createTimer();
+      serialize(createTimer);
       break;
     }
   }

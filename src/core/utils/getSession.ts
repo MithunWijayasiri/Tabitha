@@ -6,7 +6,7 @@ import type {
 } from "@/core/types";
 import browser from "webextension-polyfill";
 import { compress as compressLZ } from "lz-string";
-import { compressOptions, tabAttr } from "@/core/constants/shared";
+import { baseUrl, compressOptions, tabAttr } from "@/core/constants/shared";
 import { compress } from "@utils/compress";
 import { decodeDiscardedUrl, isDiscardedUrl } from "@/core/utils/discardedUrl";
 
@@ -14,13 +14,19 @@ export async function getTabs(
   queryInfo: QueryInfo = {},
   options?: CompressOptions,
 ): Promise<BrowserTab[]> {
-  const tabs = await browser?.tabs?.query(queryInfo);
+  const tabs: BrowserTab[] = [];
 
-  for (const tab of tabs) {
+  for (const tab of await browser.tabs.query(queryInfo)) {
+    // Nothing to restore without an address.
     if (!tab.url) continue;
 
+    // Decoded first: a lazy-restore stub is an extension page standing in for a real tab.
     if (isDiscardedUrl(tab.url))
       tab.url = decodeDiscardedUrl(tab.url)?.url ?? tab.url;
+
+    if (tab.url.startsWith(baseUrl)) continue;
+
+    tabs.push(tab);
 
     if (tab.favIconUrl) {
       if (compress)
@@ -37,7 +43,11 @@ export async function getTabs(
   return tabs;
 }
 
-export async function getSession(queryInfo?: QueryInfo) {
+/** `currentWindowOnly` reads the window hosting the calling page; background has none. */
+export async function getSession(
+  queryInfo?: QueryInfo,
+  currentWindowOnly = false,
+) {
   const session: Session = {
     title: "Current Session",
     windows: [],
@@ -50,14 +60,19 @@ export async function getSession(queryInfo?: QueryInfo) {
 
   queryInfo ??= {};
 
-  session.windows = await browser?.windows?.getAll();
+  const windows = currentWindowOnly
+    ? [await browser.windows.getCurrent()]
+    : await browser.windows.getAll();
 
-  for (const window of session.windows) {
+  for (const window of windows) {
     window.tabs = await getTabs(
       { ...queryInfo, windowId: window.id },
       compressOptions,
     );
 
+    if (!window.tabs.length) continue;
+
+    session.windows.push(window);
     session.tabsNumber += window.tabs.length;
   }
 

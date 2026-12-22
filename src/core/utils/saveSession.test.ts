@@ -47,6 +47,7 @@ function makePorts(
     getStorage: vi.fn(async () => ({
       excludePinned: false,
       urlFilterList: undefined,
+      currentWindowOnly: false,
       lastSaved: { signature: "" },
       lastAutoSaved: "",
     })),
@@ -67,6 +68,7 @@ describe("saveSession", () => {
       getStorage: vi.fn(async () => ({
         excludePinned: false,
         urlFilterList: undefined,
+        currentWindowOnly: false,
         lastSaved: { signature: "" },
         lastAutoSaved,
       })),
@@ -142,6 +144,42 @@ describe("saveSession", () => {
     expect(result.session.windowsNumber).toBe(1);
   });
 
+  it("limits only popup saves to the current window", async () => {
+    for (const source of ["popup", "autosave", "context-menu"] as const) {
+      const ports = makePorts({
+        getStorage: vi.fn(async () => ({
+          excludePinned: false,
+          urlFilterList: undefined,
+          currentWindowOnly: true,
+          lastSaved: { signature: "" },
+          lastAutoSaved: "",
+        })),
+      });
+
+      await createSaveSession(ports)({ source, title: "Title" });
+
+      expect(ports.getSession).toHaveBeenCalledWith(
+        expect.anything(),
+        source === "popup",
+      );
+    }
+  });
+
+  it("reports the save when only the broadcast failed", async () => {
+    const ports = makePorts({
+      notify: vi.fn(async () => {
+        throw new Error("read failed");
+      }),
+    });
+
+    const result = await createSaveSession(ports)({
+      source: "autosave",
+      title: "Autosave",
+    });
+
+    expect(result.status).toBe("saved");
+  });
+
   it("skips an empty session without persisting", async () => {
     const ports = makePorts({ getSession: vi.fn(async () => liveSession([])) });
     const saveSession = createSaveSession(ports);
@@ -160,6 +198,7 @@ describe("saveSession", () => {
       getStorage: vi.fn(async () => ({
         excludePinned: false,
         urlFilterList: undefined,
+        currentWindowOnly: false,
         lastSaved,
         lastAutoSaved: "",
       })),
@@ -189,6 +228,7 @@ describe("saveSession", () => {
       getStorage: vi.fn(async () => ({
         excludePinned: false,
         urlFilterList: undefined,
+        currentWindowOnly: false,
         lastSaved,
         lastAutoSaved: "",
       })),

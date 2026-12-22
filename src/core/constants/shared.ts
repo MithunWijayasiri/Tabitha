@@ -33,6 +33,7 @@ export const compressOptions: CompressOptions = {
 
 export const autoSaveDefaults = {
   autoSave: false,
+  autoSaveReplace: true,
   autoSaveMaxSessions: 5,
   autoSaveTimer: 15,
 } as const;

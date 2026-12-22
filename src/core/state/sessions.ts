@@ -62,15 +62,28 @@ export const sessions = (() => {
     read: async () => {
       await settings.init(); // the filters come from storage - never from the defaults
 
-      const { excludePinned, urlFilterList } = get(settings);
+      const { excludePinned, urlFilterList, currentWindowOnly } = get(settings);
 
-      return getSession({
-        pinned: excludePinned ? false : undefined,
-        url: urlFilterList,
-      });
+      return getSession(
+        {
+          pinned: excludePinned ? false : undefined,
+          url: urlFilterList,
+        },
+        currentWindowOnly,
+      );
     },
 
     watch: (events) => {
+      let scope = get(settings).currentWindowOnly;
+
+      const unsubscribe = settings.subscribe(({ currentWindowOnly }) => {
+        if (currentWindowOnly === scope) return;
+
+        scope = currentWindowOnly;
+
+        events.changed();
+      });
+
       browser.windows.onFocusChanged.addListener(events.changed);
       browser.tabs.onCreated.addListener(events.changed);
       browser.tabs.onUpdated.addListener(events.changed);
@@ -80,6 +93,7 @@ export const sessions = (() => {
       browser.tabs.onRemoved.addListener(events.removed);
 
       return () => {
+        unsubscribe();
         browser.windows.onFocusChanged.removeListener(events.changed);
         browser.tabs.onCreated.removeListener(events.changed);
         browser.tabs.onUpdated.removeListener(events.changed);
@@ -119,9 +133,13 @@ export const sessions = (() => {
 
   async function load() {
     try {
-      await sessionStore.iterateSessions("dateSaved", set, 50);
-
       await settings.init(); // to fix inconsistent behaviour with FF and Chrome - need to check
+
+      // Every view opens on the current session; selectionId only keeps open views in step.
+      // Reset before the list renders, so a click made while it loads still wins.
+      settings.changeSetting("selectionId", "current");
+
+      await sessionStore.iterateSessions("dateSaved", set, 50);
 
       await current.ready; // "current" holds no value until the first read lands
 

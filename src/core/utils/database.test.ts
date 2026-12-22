@@ -126,6 +126,63 @@ describe("records without windows", () => {
   });
 });
 
+describe("pruneAutosaves", () => {
+  function fakeDb(records: { id: string; tag?: string }[]) {
+    const deleted: string[] = [];
+    const indexes = {
+      tag: {
+        count: async (tag: string) =>
+          records.filter((record) => record.tag === tag).length,
+      },
+      dateSaved: {
+        iterate: async function* () {
+          for (const value of records)
+            yield { value, delete: async () => deleted.push(value.id) };
+        },
+      },
+    };
+
+    (sessionStore as unknown as { dbPromise: unknown }).dbPromise =
+      Promise.resolve({
+        transaction: () => ({
+          store: { index: (name: keyof typeof indexes) => indexes[name] },
+          done: Promise.resolve(),
+        }),
+      });
+
+    return deleted;
+  }
+
+  const auto = (id: string) => ({ id, tag: "Autosave" });
+
+  it("deletes the oldest autosaves beyond the limit only", async () => {
+    const deleted = fakeDb([
+      auto("a"),
+      { id: "mine", tag: "Work" },
+      auto("b"),
+      auto("c"),
+    ]);
+
+    expect(await sessionStore.pruneAutosaves(1, "c" as UUID)).toBe(true);
+    expect(deleted).toEqual(["a", "b"]);
+  });
+
+  it("keeps the new autosave when the clock moved backwards", async () => {
+    const deleted = fakeDb([auto("new"), auto("old")]);
+
+    await sessionStore.pruneAutosaves(1, "new" as UUID);
+
+    expect(deleted).toEqual(["old"]);
+  });
+
+  it("deletes nothing when another context already removed the old one", async () => {
+    const deleted = fakeDb([auto("new")]);
+
+    expect(await sessionStore.pruneAutosaves(1, "new" as UUID)).toBe(false);
+    expect(deleted).toEqual([]);
+  });
+});
+
 describe("replaceTag", () => {
   it("retags every session found under the old name", async () => {
     const update = vi.fn(async () => {});

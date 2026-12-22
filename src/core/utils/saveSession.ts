@@ -25,7 +25,11 @@ export type SaveSessionResult =
 
 type SaveSessionSettings = Pick<
   Settings,
-  "excludePinned" | "urlFilterList" | "lastSaved" | "lastAutoSaved"
+  | "excludePinned"
+  | "urlFilterList"
+  | "currentWindowOnly"
+  | "lastSaved"
+  | "lastAutoSaved"
 >;
 
 export interface SaveSessionPorts {
@@ -51,6 +55,7 @@ const guardKeys: Partial<Record<SaveSource, "lastSaved" | "lastAutoSaved">> = {
 const storageDefaults: SaveSessionSettings = {
   excludePinned: true,
   urlFilterList: undefined,
+  currentWindowOnly: false,
   lastSaved: { signature: "" },
   lastAutoSaved: "",
 };
@@ -83,14 +88,21 @@ export function createSaveSession(ports: SaveSessionPorts) {
     tag,
     window,
   }: SaveSessionInput): Promise<SaveSessionResult> {
-    const { excludePinned, urlFilterList: url } =
-      await ports.getStorage(storageDefaults);
+    const {
+      excludePinned,
+      urlFilterList: url,
+      currentWindowOnly,
+    } = await ports.getStorage(storageDefaults);
 
     const pinned = excludePinned ? false : undefined;
 
     const session = window
       ? await sessionFromWindow(ports, window, { pinned, url })
-      : await ports.getSession({ pinned, url });
+      : await ports.getSession(
+          { pinned, url },
+          // Background saves have no window of their own: they always cover every window.
+          source === "popup" && currentWindowOnly,
+        );
 
     if (!session.tabsNumber) return { status: "empty" };
 
@@ -126,7 +138,12 @@ export function createSaveSession(ports: SaveSessionPorts) {
     else if (guardKey === "lastSaved")
       await ports.setStorage({ lastSaved: { id: generated.id, signature } });
 
-    await ports.notify();
+    try {
+      await ports.notify();
+    } catch (error) {
+      // The session is stored: rejecting would report a failed save.
+      log.error("notify failed after save:", error);
+    }
 
     return { status: "saved", session: generated };
   };

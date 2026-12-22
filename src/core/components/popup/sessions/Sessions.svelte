@@ -12,11 +12,7 @@
   import { provideCommandPorts, runCommand } from "@/core/commands";
   import type { SessionSummary } from "@/core/types";
 
-  const selection = sessions.selection;
-
   let scrollToIndex: (index: number) => void;
-
-  let isScrolled = false;
 
   let modalShow = false;
   let modalType: "Save" | "Rename" = "Rename";
@@ -27,11 +23,6 @@
   let tagTarget: Pick<SessionSummary, "id" | "tag"> | undefined;
 
   $: visible = $filtered ?? [];
-
-  $: if ($selection && typeof scrollToIndex !== "undefined" && !isScrolled) {
-    isScrolled = true;
-    reveal($selection.id);
-  }
 
   // A dismissed modal never dispatches, so the pending prompt is settled here.
   $: if (!modalShow && resolveTitle) {

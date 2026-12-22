@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { get } from "svelte/store";
 import type { Session, SessionSummary } from "@/core/types";
+import browser from "webextension-polyfill";
 
 const mocks = vi.hoisted(() => ({
   sendMessage: vi.fn<(message: unknown) => Promise<void>>(),
@@ -106,6 +107,18 @@ beforeEach(() => {
 });
 
 describe("load", () => {
+  it("opens on the current session, not the one selected last time", async () => {
+    vi.mocked(browser.storage.local.get).mockImplementation(async (keys) => ({
+      ...(keys as object),
+      "tabitha.selectionId": "a",
+    }));
+
+    const { sessions, settings } = await loadStores();
+
+    expect(get(sessions.selection).id).toBe("current");
+    expect(get(settings).selectionId).toBe("current");
+  });
+
   it("finishes and reports the error when the list cannot be read", async () => {
     mocks.iterateSessions.mockRejectedValue(new Error("corrupt"));
 

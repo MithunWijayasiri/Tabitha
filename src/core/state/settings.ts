@@ -27,7 +27,9 @@ export const settings = (() => {
     selectionId: "current",
     discarded: true,
     urlFilterList: undefined,
+    currentWindowOnly: false,
     autoSave: autoSaveDefaults.autoSave,
+    autoSaveReplace: autoSaveDefaults.autoSaveReplace,
     autoSaveMaxSessions: autoSaveDefaults.autoSaveMaxSessions,
     autoSaveTimer: autoSaveDefaults.autoSaveTimer,
     tags: {},
@@ -113,8 +115,8 @@ export const settings = (() => {
     subscribe,
     init,
     changeSetting<K extends keyof Settings>(key: K, value: Settings[K]) {
-      setStorage({ [key]: value } as Partial<Settings>).catch((error) =>
-        log.error("storage set failed:", error),
+      const stored = setStorage({ [key]: value } as Partial<Settings>).catch(
+        (error) => log.error("storage set failed:", error),
       );
 
       update((settings: Settings) => {
@@ -122,6 +124,8 @@ export const settings = (() => {
 
         return settings;
       });
+
+      return stored;
     },
     clear,
   };

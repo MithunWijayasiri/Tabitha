@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Theme } from "@/core/types";
   import { settings } from "@/core/state";
-  import { Section, TagEditor } from "@/core/components";
+  import { Choice, Section, TagEditor } from "@/core/components";
   import { resolvedTheme } from "@/core/utils";
 
   const themes: { value: Theme; label: string }[] = [
@@ -28,34 +28,13 @@
 </script>
 
 <Section title="Appearance">
-  <div class="flex items-center gap-4 border-t border-line py-3">
-    <div class="min-w-0 flex-1">
-      <span class="block text-sm font-medium text-ink">Theme</span>
-      <span class="mt-1 block text-xs text-ink-faint"
-        >Follow your system setting or pick light or dark explicitly.</span
-      >
-    </div>
-
-    <div
-      role="group"
-      aria-label="Theme"
-      class="inline-flex flex-none rounded border border-line bg-field p-0.5"
-    >
-      {#each themes as option (option.value)}
-        <button
-          type="button"
-          aria-pressed={$settings.theme === option.value}
-          class="rounded-sm px-3 py-1 text-xs font-semibold transition-colors {$settings.theme ===
-          option.value
-            ? 'bg-accent text-accent-content'
-            : 'text-ink-muted hover:text-ink'}"
-          on:click={() => settings.changeSetting("theme", option.value)}
-        >
-          {option.label}
-        </button>
-      {/each}
-    </div>
-  </div>
+  <Choice
+    title="Theme"
+    description="Follow your system setting or pick light or dark explicitly."
+    options={themes}
+    value={$settings.theme}
+    on:select={(event) => settings.changeSetting("theme", event.detail)}
+  />
 
   <div class="flex flex-wrap items-center gap-4 border-t border-line pt-3">
     <div class="min-w-0 flex-1">
