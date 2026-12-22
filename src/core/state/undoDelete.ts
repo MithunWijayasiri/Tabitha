@@ -29,9 +29,11 @@ export function createDeletedSessionUndo() {
       if (!cached) return undefined;
 
       const deleted = cached;
-      cached = undefined;
 
+      // Cleared only once the save lands: a failed write must stay retryable.
       await save(deleted.session);
+
+      cached = undefined;
 
       return deleted;
     },

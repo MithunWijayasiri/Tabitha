@@ -28,6 +28,12 @@ Every `sessions` mutation goes through one FIFO queue (`createSerializer`, `seri
 - `ready` settles after the first read attempt, failure included — gating on success hangs `load()` forever.
 - Failed read → `undefined`; every `get(currentSession)` reader guards.
 
+## `selection`
+
+- `selectById` hydrates async; request counter → last request wins. Returns `true` only when the requested session landed; `select` broadcasts only then.
+- Missing record or failed hydrate → `fallBackToCurrent`, no broadcast: this context's list may still hold a session another context deleted.
+- Updating the already selected session → `selection.set`, not `selectById` — that supersedes a newer selection still hydrating.
+
 ## `filtered`
 
 Filtering deserializes every record, so the last result is cached when only `sortMethod`/`tagsFilter` change. Identical filter options → change came from `sessions` → cache invalidated. Generation counter drops out-of-date queries.

@@ -67,15 +67,19 @@ class SessionStore {
 
     const totalCount = await tx.count();
     let currentCount = 0;
+    let seen = 0;
 
     maxBatch ??= totalCount;
 
     for await (const cursor of tx.iterate(undefined, direction)) {
-      sessions.push(toSummary(cursor.value));
+      // A corrupt record without windows must not take the whole list down.
+      if (cursor.value.windows) sessions.push(toSummary(cursor.value));
+      else log.error("skipped corrupt session:", cursor.value.id);
 
       currentCount++;
+      seen++;
 
-      if (currentCount === maxBatch || sessions.length === totalCount) {
+      if (currentCount === maxBatch || seen === totalCount) {
         currentCount = 0;
         callback(sessions);
       }
@@ -103,6 +107,8 @@ class SessionStore {
 
     for await (const cursor of tx.iterate()) {
       const session = cursor.value;
+
+      if (!session.windows) continue;
 
       const matches =
         session?.title?.toLowerCase().includes(needle) ||
