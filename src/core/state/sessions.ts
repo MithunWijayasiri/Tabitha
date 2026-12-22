@@ -133,9 +133,13 @@ export const sessions = (() => {
 
   async function load() {
     try {
-      await sessionStore.iterateSessions("dateSaved", set, 50);
-
       await settings.init(); // to fix inconsistent behaviour with FF and Chrome - need to check
+
+      // Every view opens on the current session; selectionId only keeps open views in step.
+      // Reset before the list renders, so a click made while it loads still wins.
+      settings.changeSetting("selectionId", "current");
+
+      await sessionStore.iterateSessions("dateSaved", set, 50);
 
       await current.ready; // "current" holds no value until the first read lands
 
