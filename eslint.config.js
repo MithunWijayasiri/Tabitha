@@ -40,5 +40,24 @@ export default tseslint.config(
       globals: globals.node,
     },
   },
+  {
+    // These stores have no `set`: a direct write compiles fine, then throws at runtime.
+    files: ["**/*.svelte"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...[
+          "AssignmentExpression > MemberExpression.left",
+          "UpdateExpression > MemberExpression",
+          "UnaryExpression[operator='delete']",
+          "SvelteDirective[kind='Binding']",
+        ].map((node) => ({
+          selector: `${node} Identifier[name=/^\\$(settings|sessions|selection|selected|session)$/]`,
+          message:
+            "Write through the store API, e.g. settings.changeSetting().",
+        })),
+      ],
+    },
+  },
   eslintConfigPrettier,
 );
