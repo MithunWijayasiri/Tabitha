@@ -191,7 +191,8 @@ export async function createTab(
       windowId: windowId ?? tab.windowId,
       pinned,
       ...(isFirefox && {
-        ...(!active && discarded && { title, discarded: true }),
+        // Firefox rejects a pinned tab created discarded.
+        ...(!active && !pinned && discarded && { title, discarded: true }),
         openInReaderMode: isInReaderMode,
         muted: mutedInfo?.muted,
         ...(!incognito && { cookieStoreId }),

@@ -9,6 +9,7 @@ import type { UUID } from "crypto";
 import type { Session, SessionSummary } from "@/core/types";
 import { log } from "@/core/utils/log";
 import { countSites } from "@/core/utils/sessionSites";
+import { matchesTabQuery } from "@/core/utils/sessionsFilters";
 
 export function toSummary({ windows, ...summary }: Session): SessionSummary {
   return { ...summary, windowsNumber: windows.length };
@@ -113,7 +114,7 @@ class SessionStore {
       const matches =
         session?.title?.toLowerCase().includes(needle) ||
         session.windows.some((window) =>
-          window.tabs?.some((tab) => tab.title?.toLowerCase().includes(needle)),
+          window.tabs?.some((tab) => matchesTabQuery(tab, needle)),
         );
 
       if (matches) results.push(toSummary(session));

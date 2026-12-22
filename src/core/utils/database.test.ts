@@ -117,6 +117,16 @@ describe("records without windows", () => {
     ]);
   });
 
+  it("filterSessions matches tab URLs", async () => {
+    const tabs = [{ title: "Pulls", url: "https://github.com/pulls" }];
+
+    fakeDb([{ id: "url", title: "A", windows: [{ id: 1, tabs }] }, good]);
+
+    const results = await sessionStore.filterSessions("GitHub.com");
+
+    expect(results.map(({ id }) => id)).toEqual(["url"]);
+  });
+
   it("are skipped by filterSessions", async () => {
     fakeDb([corrupt, good]);
 

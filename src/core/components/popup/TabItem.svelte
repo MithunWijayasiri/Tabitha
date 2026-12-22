@@ -3,12 +3,13 @@
   import type { BrowserTab } from "@/core/types";
   import { createEventDispatcher } from "svelte";
   import { IconButton } from "@/core/components";
-  import { filterOptions } from "@/core/state";
+  import { filterOptions, settings } from "@/core/state";
   import {
     getDomain,
     getFavIcon,
     getFavIconType,
     highlightMatch,
+    sendMessage,
   } from "@/core/utils";
 
   export let tab: BrowserTab;
@@ -27,6 +28,28 @@
     highlightMatch(tab.title, $filterOptions?.query.trim(), {
       caseSensitive: false,
     });
+
+  async function switchTo(tabId: number) {
+    const { windowId } = await browser.tabs.update(tabId, { active: true });
+
+    await browser.windows.update(windowId!, { focused: true });
+  }
+
+  function open(event: MouseEvent) {
+    // Modified clicks keep the browser's own link behaviour.
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+    event.preventDefault();
+
+    if (current && tab.id) switchTo(tab.id);
+    else
+      sendMessage({
+        message: "openTab",
+        // Only an inactive tab can be restored unloaded.
+        tab: { ...tab, active: !$settings.discarded },
+        discarded: $settings.discarded,
+      });
+  }
 </script>
 
 {#if tab?.url}
@@ -53,6 +76,7 @@
       href={tab.url}
       target="_blank"
       rel="noreferrer"
+      on:click={open}
     >
       <!-- eslint-disable-next-line svelte/no-at-html-tags -->
       {@html title}
