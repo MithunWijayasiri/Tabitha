@@ -17,15 +17,16 @@ export async function getTabs(
   const tabs: BrowserTab[] = [];
 
   for (const tab of await browser.tabs.query(queryInfo)) {
+    // Nothing to restore without an address.
+    if (!tab.url) continue;
+
     // Decoded first: a lazy-restore stub is an extension page standing in for a real tab.
-    if (tab.url && isDiscardedUrl(tab.url))
+    if (isDiscardedUrl(tab.url))
       tab.url = decodeDiscardedUrl(tab.url)?.url ?? tab.url;
 
-    if (tab.url?.startsWith(baseUrl)) continue;
+    if (tab.url.startsWith(baseUrl)) continue;
 
     tabs.push(tab);
-
-    if (!tab.url) continue;
 
     if (tab.favIconUrl) {
       if (compress)

@@ -59,6 +59,15 @@ describe("getSession", () => {
     expect(session.windowsNumber).toBe(1);
   });
 
+  it("leaves out tabs without an address", async () => {
+    openWindows({ 1: ["", "https://a.test"], 2: [""] });
+
+    const session = await getSession();
+
+    expect(urls(session)).toEqual([["https://a.test"]]);
+    expect(session.tabsNumber).toBe(1);
+  });
+
   it("reads only the calling page's window when asked", async () => {
     openWindows({ 1: ["https://a.test"], 2: ["https://b.test"] });
     mocks.getCurrent.mockResolvedValue({ id: 2 });
