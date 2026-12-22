@@ -2,7 +2,11 @@ import { notification, sessions } from "@/core/state";
 import { decodeSsf } from "@/core/utils/backup/decodeSsf";
 
 export async function importBackup(event: Event) {
-  const file = (event.target as HTMLInputElement).files![0]!;
+  const input = event.target as HTMLInputElement;
+  const file = input.files![0]!;
+
+  // Otherwise choosing the same file again fires no change event.
+  input.value = "";
 
   const ext = file.name.match(/\.tab(\.json)?$/)?.[0];
 

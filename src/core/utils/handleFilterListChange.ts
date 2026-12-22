@@ -6,6 +6,12 @@ export function handleFilterListChange(
 ) {
   const value = ev.currentTarget.value;
 
+  if (!value.trim()) {
+    settings.changeSetting("urlFilterList", undefined);
+    ev.currentTarget.value = "";
+    return;
+  }
+
   const urls = value.match(
     /(\b(https?|ftp|file)|\B\*):\/{2}(\*|(\*\.)?[^*/\s:]*)\/[^\s]*/g,
   );

@@ -91,8 +91,9 @@ body {
   @apply min-h-[520px] min-w-[800px] overflow-hidden bg-page font-sans text-sm text-ink;
 }
 
+/* min-h repeats body's: Firefox sizes the popup after the first layout, so h-full alone falls short. */
 #root {
-  @apply flex h-full flex-col;
+  @apply flex h-full min-h-[520px] flex-col;
 }
 
 h1,

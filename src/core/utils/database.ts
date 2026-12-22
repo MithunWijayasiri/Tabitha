@@ -128,29 +128,23 @@ class SessionStore {
     return db.add("sessions", session);
   }
 
+  /** Adds the sessions whose id is not stored yet, in one transaction; returns those added. */
   async saveSessions(sessions: Session[]) {
     const db = await this.db;
     const tx = db.transaction("sessions", "readwrite");
+    const added: Session[] = [];
 
-    return new Promise<void>((resolve, reject) => {
-      for (const session of sessions) {
-        tx.store.add(session);
-      }
+    for (const session of sessions) {
+      if (await tx.store.getKey(session.id as UUID)) continue;
 
-      tx.oncomplete = () => {
-        resolve();
-      };
+      await tx.store.add(session);
 
-      tx.onerror = () => {
-        log.error("save failed:", sessions.length, "sessions");
-        reject(new Error("Failed to save sessions"));
-      };
+      added.push(session);
+    }
 
-      tx.onabort = () => {
-        log.error("save aborted:", sessions.length, "sessions");
-        reject(new Error("Saving sessions aborted"));
-      };
-    });
+    await tx.done;
+
+    return added;
   }
 
   async updateSession(session: Session) {
