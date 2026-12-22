@@ -85,26 +85,36 @@ describe("patchSession", () => {
 
 describe("replaceTag", () => {
   it("retags every session found under the old name", async () => {
-    const getAll = vi.fn(async () => [{ id: "a", tag: "Old" }]);
-    const put = vi.fn(async () => {});
+    const update = vi.fn(async () => {});
+    const iterate = vi.fn(async function* () {
+      yield { value: { id: "a", tag: "Old", windows: [{ id: 1 }] }, update };
+    });
 
     (sessionStore as unknown as { dbPromise: unknown }).dbPromise =
       Promise.resolve({
         transaction: () => ({
-          store: { index: () => ({ getAll }), put },
+          store: { index: () => ({ iterate }) },
           done: Promise.resolve(),
         }),
       });
 
     const renamed = await sessionStore.replaceTag("Old", "New");
 
-    expect(getAll).toHaveBeenCalledWith("Old");
-    expect(put).toHaveBeenCalledWith({ id: "a", tag: "New" });
-    expect(renamed).toEqual([{ id: "a", tag: "New" }]);
+    expect(iterate).toHaveBeenCalledWith("Old");
+    expect(update).toHaveBeenCalledWith({
+      id: "a",
+      tag: "New",
+      windows: [{ id: 1 }],
+    });
+    expect(renamed).toEqual([{ id: "a", tag: "New", windowsNumber: 1 }]);
 
     await sessionStore.replaceTag("Old");
 
-    expect(put).toHaveBeenLastCalledWith({ id: "a", tag: undefined });
+    expect(update).toHaveBeenLastCalledWith({
+      id: "a",
+      tag: undefined,
+      windows: [{ id: 1 }],
+    });
   });
 });
 

@@ -327,7 +327,7 @@ export const sessions = (() => {
   async function replaceTag(from: string, to?: string) {
     lastDeleted.clear();
 
-    let renamed: Session[];
+    let renamed: SessionSummary[];
 
     try {
       renamed = await sessionStore.replaceTag(from, to);
@@ -337,9 +337,7 @@ export const sessions = (() => {
       return false;
     }
 
-    const byId = new Map(
-      renamed.map((session) => [session.id, toSummary(session)]),
-    );
+    const byId = new Map(renamed.map((session) => [session.id, session]));
 
     update((sessions) => {
       const next = sessions.map((session) => byId.get(session.id) ?? session);

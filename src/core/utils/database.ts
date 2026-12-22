@@ -168,17 +168,22 @@ class SessionStore {
     return patched;
   }
 
-  /** Retags every session carrying `from` in one transaction, untagging when `to` is omitted; returns the updated records. */
+  /** Retags every session carrying `from` in one transaction, untagging when `to` is omitted; returns their summaries. */
   async replaceTag(from: string, to?: string) {
     const db = await this.db;
     const tx = db.transaction("sessions", "readwrite");
-    const stored = await tx.store.index("tag").getAll(from);
-    const renamed = stored.map((session) => ({ ...session, tag: to }));
+    const renamed: SessionSummary[] = [];
 
-    await Promise.all([
-      ...renamed.map((session) => tx.store.put(session)),
-      tx.done,
-    ]);
+    // One record at a time: windows of every tagged session must not be resident together.
+    for await (const cursor of tx.store.index("tag").iterate(from)) {
+      const session = { ...cursor.value, tag: to };
+
+      await cursor.update(session);
+
+      renamed.push(toSummary(session));
+    }
+
+    await tx.done;
 
     return renamed;
   }
