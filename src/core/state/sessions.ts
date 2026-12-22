@@ -237,6 +237,12 @@ export const sessions = (() => {
   }
 
   async function put(target: Session) {
+    if (target.id === "current") {
+      log.error("put: refusing to write the current session");
+
+      return;
+    }
+
     if (!target.windows.length || !target.tabsNumber) return remove(target);
 
     lastDeleted.clear();
@@ -266,9 +272,86 @@ export const sessions = (() => {
       return sessions;
     });
 
-    selectById(target.id);
+    // Only while still selected: the target may be a snapshot taken before the selection moved.
+    if (get(selection)?.id === target.id) selectById(target.id);
 
     notification.success_info("Session updated");
+  }
+
+  // Metadata edits merge into the stored record: a caller's snapshot may predate another context's tab removal or delete.
+  async function patch(
+    id: UUID,
+    fields: Partial<Pick<Session, "title" | "tag">>,
+  ) {
+    lastDeleted.clear();
+
+    let patched: Session | undefined;
+
+    try {
+      patched = await sessionStore.patchSession(id, {
+        ...fields,
+        dateModified: Date.now(),
+      });
+    } catch (error) {
+      notification.error("Update failed", (error as Error).message);
+
+      return;
+    }
+
+    if (!patched)
+      return notification.error(
+        "Session no longer exists",
+        "Nothing to update",
+      );
+
+    update((sessions) => {
+      const index = sessions.findIndex((session) => session.id === id);
+
+      if (index === -1) {
+        log.error("patch: session not in store", id);
+        return sessions;
+      }
+
+      sessions[index] = toSummary(patched);
+
+      notify(sessions, id);
+
+      return sessions;
+    });
+
+    if (get(selection)?.id === id) selection.set(patched);
+
+    notification.success_info("Session updated");
+  }
+
+  async function replaceTag(from: string, to?: string) {
+    let renamed: SessionSummary[];
+
+    try {
+      renamed = await sessionStore.replaceTag(from, to);
+    } catch (error) {
+      notification.error("Tag update failed", (error as Error).message);
+
+      return false;
+    }
+
+    // Nothing retagged: a broadcast would still drop other contexts' delete undo.
+    if (!renamed.length) return true;
+
+    lastDeleted.clear();
+
+    const byId = new Map(renamed.map((session) => [session.id, session]));
+
+    update((sessions) => {
+      const next = sessions.map((session) => byId.get(session.id) ?? session);
+
+      // The selection is re-read so an open view drops the old tag name.
+      notify(next, get(settings).selectionId);
+
+      return next;
+    });
+
+    return true;
   }
 
   let timeout: NodeJS.Timeout;
@@ -490,6 +573,10 @@ export const sessions = (() => {
     add: (session: Session) => queued(() => add(session)),
     addBackup: (sessions: Session[]) => queued(() => addBackup(sessions)),
     put: (target: Session) => queued(() => put(target)),
+    patch: (id: UUID, fields: Partial<Pick<Session, "title" | "tag">>) =>
+      queued(() => patch(id, fields)),
+    replaceTag: (from: string, to?: string) =>
+      queued(() => replaceTag(from, to)),
     filter,
     remove: (target: SessionSummary) => queued(() => remove(target)),
     undoRemove: () => queued(undoRemove),

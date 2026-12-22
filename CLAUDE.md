@@ -5,7 +5,7 @@ Tabitha — browser extension for saving, managing and restoring sessions, windo
 Stack: Svelte 5 + TypeScript + Vite 8 + UnoCSS + `idb` (IndexedDB) + `webextension-polyfill`. npm.
 
 - Firefox ID `tabitha@mithunwijayasiri.dev` (`tools/constants.ts`) — never change it; AMO identifies the add-on by it for updates.
-- Components are legacy Svelte-4 style except `Notification.svelte` (runes). Mutate store state through the store API (`sessions.selection.update`) so legacy reactivity fires.
+- Components are legacy Svelte-4 style except `Notification.svelte` (runes). Mutate store state through the store API (`sessions.selection.update`) so legacy reactivity fires. A direct write (`$settings.x = …`, `bind:x={$settings.y}`) compiles to `store.set`, which curated stores lack → runtime crash; `eslint.config.js` bans it by store name — add new curated stores and aliases there.
 
 ## Commands
 

@@ -45,6 +45,9 @@ export const confirmRequest = writable<ConfirmRequest | undefined>(undefined);
 
 const ports = writable<Partial<CommandPorts>>({});
 
+/** Only a context with a session list (the popup) binds session keys; the options page has none. */
+export const hasSessionList = derived(ports, (all) => !!all.visibleSessions);
+
 /** Register what this context can do. Returns the unregister callback for `onMount`. */
 export function provideCommandPorts(partial: Partial<CommandPorts>) {
   ports.update((current) => ({ ...current, ...partial }));
@@ -118,21 +121,19 @@ function build(available: Partial<CommandPorts>): Command[] {
   }
 
   async function renameSelected() {
+    // Snapshotted: a dbChanged broadcast can move the selection while the modal is open.
     const target = get(selection);
 
-    if (!target || !available.promptTitle) return;
+    if (!available.promptTitle) return;
+
+    if (!target || target.id === "current")
+      return notification.error("Select a saved session", "Nothing to rename");
 
     const title = await available.promptTitle("Rename");
 
     if (!title || title === target.title) return;
 
-    selection.update((value) => {
-      value.title = title;
-
-      return value;
-    });
-
-    await sessions.put(get(selection));
+    await sessions.patch(target.id, { title });
 
     available.reveal?.(target.id);
   }
@@ -151,9 +152,12 @@ function build(available: Partial<CommandPorts>): Command[] {
     // Snapshotted: a dbChanged broadcast can move the selection while the modal is open.
     const target = get(selection);
 
+    if (!target || target.id === "current")
+      return notification.error("Select a saved session", "Nothing to delete");
+
     confirmRequest.set({
       title: "Delete session",
-      message: `Delete “${target?.title ?? ""}”?`,
+      message: `Delete “${target.title}”?`,
       confirmLabel: "Delete",
       run: async () => {
         await sessions.remove(target);

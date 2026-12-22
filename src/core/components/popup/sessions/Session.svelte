@@ -159,19 +159,13 @@
     />
 
     <IconButton
-      icon={session?.tag ? "untag" : "tag"}
-      title={session?.tag ? "Remove tag" : "Add tag"}
+      icon="tag"
+      title={session?.tag ? "Change tag" : "Add tag"}
       class="text-base text-ink-muted hover:text-accent-focus"
       on:click={async () => {
+        const { id, tag } = session; // the row can be reused during the await
         await selected.select(session);
-
-        if (!session?.tag) return dispatch("tagsModal");
-
-        const full = await sessionStore.hydrate(session);
-
-        delete full.tag;
-
-        sessions.put(full);
+        dispatch("tagsModal", { id, tag });
       }}
     />
 

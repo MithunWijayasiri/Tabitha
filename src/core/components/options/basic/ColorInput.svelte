@@ -4,7 +4,7 @@
 
   export let color: string;
 
-  const dispatch = createEventDispatcher<{ change: null }>();
+  const dispatch = createEventDispatcher<{ change: string }>();
 </script>
 
 <div class="flex max-w-max flex-col gap-1.5">
@@ -21,7 +21,7 @@
           : 'border-line'}"
         on:click={() => {
           color = preset;
-          dispatch("change");
+          dispatch("change", preset);
         }}
       ></button>
     {/each}
@@ -36,7 +36,7 @@
         aria-label="Custom colour"
         class="h-full w-full opacity-0"
         bind:value={color}
-        on:change
+        on:change={(ev) => dispatch("change", ev.currentTarget.value)}
       />
     </label>
   </div>

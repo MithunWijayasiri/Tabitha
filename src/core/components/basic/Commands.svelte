@@ -2,6 +2,7 @@
   import {
     commands,
     confirmRequest,
+    hasSessionList,
     paletteOpen,
     runCommand,
   } from "@/core/commands";
@@ -25,6 +26,13 @@
     const binding = resolveKeybinding(ev);
 
     if (!binding) return;
+
+    // Only Ctrl+K stays live: a second prompt would replace the pending one and never settle it.
+    if (
+      binding.id !== "palette" &&
+      (!$hasSessionList || document.querySelector("dialog[open]"))
+    )
+      return;
 
     ev.preventDefault();
 

@@ -49,16 +49,17 @@
   }
 </script>
 
-<div class="flex min-h-0 flex-col bg-panel-alt {className}">
+<!-- min-w-0: without it a long tab title widens the pane past the popup, pushing row controls off-screen. -->
+<div class="flex min-h-0 min-w-0 flex-col bg-panel-alt {className}">
   {#if hasTabs}
     <div
-      class="flex flex-none items-baseline gap-2.5 border-b border-line px-5 py-2.5"
+      class="flex flex-none flex-wrap items-baseline gap-x-2.5 gap-y-1.5 border-b border-line px-5 py-2.5"
     >
       <h2 class="min-w-0 truncate text-[19px] leading-tight">
         {current ? "Current session" : $session.title}
       </h2>
 
-      <p class="facts flex-none">
+      <p class="facts flex-wrap">
         <span>{current ? "Open now" : `Saved ${savedAt}`}</span>
         <span class="sep">&middot;</span>
         <span

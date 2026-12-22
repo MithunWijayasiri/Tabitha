@@ -76,9 +76,8 @@
       style:padding-top="{viewport.paddingTop}px"
       style:padding-bottom="{viewport.paddingBottom}px"
     >
-      <!--  eslint-disable-next-line @typescript-eslint/no-unused-vars -->
-      {#each { length: end - start } as _, i (i)}
-        {@const item = items[i + start]}
+      <!-- Sliced: `end` lags one update behind a shrinking list. -->
+      {#each items.slice(start, end) as item, i (i)}
         <slot {item} />
       {/each}
     </ul>

@@ -153,6 +153,41 @@ class SessionStore {
     return db.put("sessions", session);
   }
 
+  /** Merges `fields` into the stored record in one transaction; `undefined` when it no longer exists. */
+  async patchSession(id: UUID, fields: Partial<Session>) {
+    const db = await this.db;
+    const tx = db.transaction("sessions", "readwrite");
+    const stored = await tx.store.get(id);
+
+    if (!stored) return undefined;
+
+    const patched = { ...stored, ...fields };
+
+    await Promise.all([tx.store.put(patched), tx.done]);
+
+    return patched;
+  }
+
+  /** Retags every session carrying `from` in one transaction, untagging when `to` is omitted; returns their summaries. */
+  async replaceTag(from: string, to?: string) {
+    const db = await this.db;
+    const tx = db.transaction("sessions", "readwrite");
+    const renamed: SessionSummary[] = [];
+
+    // One record at a time: windows of every tagged session must not be resident together.
+    for await (const cursor of tx.store.index("tag").iterate(from)) {
+      const session = { ...cursor.value, tag: to };
+
+      await cursor.update(session);
+
+      renamed.push(toSummary(session));
+    }
+
+    await tx.done;
+
+    return renamed;
+  }
+
   async deleteSession(session: SessionSummary) {
     const db = await this.db;
 
