@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { TagStyle } from "@/core/types";
   import { notification, sessions, settings } from "@/core/state";
   import { ColorInput, IconButton, Tag } from "@/core/components";
   import { addTag } from "@/core/utils";
@@ -29,27 +30,37 @@
 
     if (!(await sessions.replaceTag(from, to))) return;
 
-    const style = $settings.tags[from];
+    // Copied: assigning into `$settings` compiles to `settings.set`, which does not exist.
+    const tags = { ...$settings.tags };
+    const style = tags[from];
 
     // A second submit can land after the first one already moved it.
     if (!style) return;
 
-    $settings.tags[to] = style;
-
-    delete $settings.tags[from];
+    delete tags[from];
     delete drafts[from];
+    tags[to] = style;
 
-    settings.changeSetting("tags", $settings.tags);
+    settings.changeSetting("tags", tags);
+  }
+
+  function recolor(name: string, color: Partial<TagStyle>) {
+    settings.changeSetting("tags", {
+      ...$settings.tags,
+      [name]: { ...$settings.tags[name]!, ...color },
+    });
   }
 
   async function remove(name: string) {
     // Autosave pruning deletes by this tag: drop its colours, leave sessions tagged.
     if (name !== "Autosave" && !(await sessions.replaceTag(name))) return;
 
-    delete $settings.tags[name];
+    const tags = { ...$settings.tags };
+
+    delete tags[name];
     delete drafts[name];
 
-    settings.changeSetting("tags", $settings.tags);
+    settings.changeSetting("tags", tags);
   }
 </script>
 
@@ -79,19 +90,19 @@
       </form>
 
       <ColorInput
-        bind:color={$settings.tags[tagName]!.bgColor}
-        on:change={() => settings.changeSetting("tags", $settings.tags)}
+        color={$settings.tags[tagName]!.bgColor}
+        on:change={(ev) => recolor(tagName, { bgColor: ev.detail })}
         >Background</ColorInput
       >
 
       <ColorInput
-        bind:color={$settings.tags[tagName]!.textColor}
-        on:change={() => settings.changeSetting("tags", $settings.tags)}
+        color={$settings.tags[tagName]!.textColor}
+        on:change={(ev) => recolor(tagName, { textColor: ev.detail })}
         >Text</ColorInput
       >
 
       <Tag
-        name={drafts[tagName] || tagName}
+        name={drafts[tagName]?.length ? drafts[tagName] : tagName}
         bgColor={$settings.tags[tagName]?.bgColor}
         textColor={$settings.tags[tagName]?.textColor}
         class="ml-auto"
