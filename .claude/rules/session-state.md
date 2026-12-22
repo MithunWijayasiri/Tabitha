@@ -27,6 +27,8 @@ Every `sessions` mutation goes through one FIFO queue (`createSerializer`, `seri
 - Owned by `currentSession.ts`; browser effects injected as ports (tested in `currentSession.test.ts`). `sessions.ts` wires real ports.
 - `ready` settles after the first read attempt, failure included — gating on success hangs `load()` forever.
 - Failed read → `undefined`; every `get(currentSession)` reader guards.
+- `settings.currentWindowOnly` scopes the live read and popup saves alike (`getSession` second argument) — one without the other saves tabs the view doesn't show. Background saves ignore it: they have no window of their own.
+- `getTabs` drops Tabitha's own pages; `getSession` drops windows left without tabs → live windows can be missing from `currentSession`.
 
 ## `selection`
 

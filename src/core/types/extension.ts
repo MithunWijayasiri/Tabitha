@@ -88,7 +88,11 @@ export interface Settings {
   selectionId: "current" | UUID;
   discarded: boolean;
   urlFilterList: URLFilterList;
+  /* The popup or full view lists and saves only its own window; background saves ignore it. */
+  currentWindowOnly: boolean;
   autoSave: boolean;
+  /* Keep one autosave; autoSaveMaxSessions applies only when off. */
+  autoSaveReplace: boolean;
   autoSaveMaxSessions: number;
   autoSaveTimer: number;
   tags: Record<string, TagStyle>;

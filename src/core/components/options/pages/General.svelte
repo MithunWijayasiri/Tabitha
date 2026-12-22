@@ -6,6 +6,11 @@
 
   $: urlList = $settings.urlFilterList?.join("\n") ?? "";
 
+  const currentScopes = [
+    { value: false, label: "All windows" },
+    { value: true, label: "This window only" },
+  ];
+
   let resetShow = false;
 
   function clampSetting(
@@ -34,6 +39,38 @@
       settings.changeSetting("popupView", !$settings.popupView);
     }}
   />
+
+  <div class="flex items-center gap-4 border-t border-line py-3">
+    <div class="min-w-0 flex-1">
+      <span class="block text-sm font-medium text-ink"
+        >Current session shows</span
+      >
+      <span class="mt-1 block text-xs text-ink-faint"
+        >Save follows this choice. Automatic saves always cover every window.</span
+      >
+    </div>
+
+    <div
+      role="group"
+      aria-label="Current session shows"
+      class="inline-flex flex-none rounded border border-line bg-field p-0.5"
+    >
+      {#each currentScopes as option (option.value)}
+        <button
+          type="button"
+          aria-pressed={$settings.currentWindowOnly === option.value}
+          class="rounded-sm px-3 py-1 text-xs font-semibold transition-colors {$settings.currentWindowOnly ===
+          option.value
+            ? 'bg-accent text-accent-content'
+            : 'text-ink-muted hover:text-ink'}"
+          on:click={() =>
+            settings.changeSetting("currentWindowOnly", option.value)}
+        >
+          {option.label}
+        </button>
+      {/each}
+    </div>
+  </div>
 </Section>
 
 <Section title="Saving sessions">
@@ -86,8 +123,17 @@ file:///*/*`}
     }}
   />
 
+  <Switch
+    title="Replace previous autosave"
+    description="Keeps only the newest automatic save. Turn this off to keep several."
+    checked={$settings.autoSaveReplace}
+    on:change={() =>
+      settings.changeSetting("autoSaveReplace", !$settings.autoSaveReplace)}
+  />
+
   <label
-    class="flex items-center gap-4 border-t border-line py-3 {$settings.autoSave
+    class="flex items-center gap-4 border-t border-line py-3 {$settings.autoSave &&
+    !$settings.autoSaveReplace
       ? ''
       : 'opacity-50'}"
   >
@@ -106,7 +152,7 @@ file:///*/*`}
       max="15"
       value={$settings.autoSaveMaxSessions}
       on:change={(event) => clampSetting(event, "autoSaveMaxSessions", 1, 15)}
-      disabled={!$settings.autoSave}
+      disabled={!$settings.autoSave || $settings.autoSaveReplace}
     />
   </label>
 

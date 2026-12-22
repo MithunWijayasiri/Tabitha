@@ -6,7 +6,7 @@ import {
   restoreSessionIntoWindow,
 } from "./utils/browser";
 import { sessionStore } from "@/core/utils/database";
-import { getStorage, setStorage } from "@/core/utils/storage";
+import { getStorage, getStorageItem, setStorage } from "@/core/utils/storage";
 import { log } from "@/core/utils/log";
 import { formatTimestamp } from "@/core/utils/formatTimestamp";
 import { saveSession } from "@/core/utils/saveSession";
@@ -21,10 +21,16 @@ async function createTimer() {
     browser.alarms.get("tabitha-autosave"),
   ]);
 
+  // "Reset all settings" only clears storage; the alarm outlives it.
+  if (!settings.autoSave) {
+    await browser.alarms.clear("tabitha-autosave");
+
+    return;
+  }
+
   if (
-    settings.autoSave &&
-    (typeof alarm === "undefined" ||
-      alarm.periodInMinutes !== settings.autoSaveTimer)
+    typeof alarm === "undefined" ||
+    alarm.periodInMinutes !== settings.autoSaveTimer
   )
     browser.alarms.create("tabitha-autosave", {
       periodInMinutes: settings.autoSaveTimer,
@@ -40,29 +46,36 @@ browser.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name !== "tabitha-autosave") return;
 
   serialize(async () => {
+    if (!(await getStorageItem("autoSave", autoSaveDefaults.autoSave))) return;
+
     try {
-      await saveSession({
+      const { status } = await saveSession({
         source: "autosave",
         title: "Autosave",
         tag: "Autosave",
       });
+
+      // Prune only behind a new autosave: older ones go once a newer copy exists.
+      if (status !== "saved") return;
     } catch (error) {
       log.error("autosave failed:", error);
+
+      return;
     }
 
-    const [count, { autoSaveMaxSessions, selectionId }] = await Promise.all([
-      sessionStore.getAutosavedCount(),
-      getStorage({
-        autoSaveMaxSessions: autoSaveDefaults.autoSaveMaxSessions,
-        selectionId: "current",
-      } as Settings),
-    ]);
+    const [count, { autoSaveReplace, autoSaveMaxSessions, selectionId }] =
+      await Promise.all([
+        sessionStore.getAutosavedCount(),
+        getStorage({ ...autoSaveDefaults, selectionId: "current" } as Settings),
+      ]);
+
+    const limit = autoSaveReplace ? 1 : autoSaveMaxSessions;
 
     // Only a prune is left to announce: saveSession broadcasts its own save, and
     // a broadcast without a change would drop a pending undo in open views.
-    if (count <= autoSaveMaxSessions) return;
+    if (count <= limit) return;
 
-    await sessionStore.deleteLastAutosavedSession(count - autoSaveMaxSessions);
+    await sessionStore.deleteLastAutosavedSession(count - limit);
 
     await sessionStore.iterateSessions("dateSaved", (sessions) => {
       sendMessage({ message: "dbChanged", sessions, selectedId: selectionId });

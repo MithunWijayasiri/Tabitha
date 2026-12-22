@@ -62,12 +62,15 @@ export const sessions = (() => {
     read: async () => {
       await settings.init(); // the filters come from storage - never from the defaults
 
-      const { excludePinned, urlFilterList } = get(settings);
+      const { excludePinned, urlFilterList, currentWindowOnly } = get(settings);
 
-      return getSession({
-        pinned: excludePinned ? false : undefined,
-        url: urlFilterList,
-      });
+      return getSession(
+        {
+          pinned: excludePinned ? false : undefined,
+          url: urlFilterList,
+        },
+        currentWindowOnly,
+      );
     },
 
     watch: (events) => {
