@@ -77,7 +77,7 @@ Invariants (detail in `.claude/rules/session-state.md`):
 Both channels required:
 
 1. `storage.onChanged` → `settings.onStorageChange` (settings only; not `selectionId`).
-2. `sendMessage({ message: 'dbChanged', sessions, selectedId })` (`src/core/utils/messages.ts`) → every context re-`set`s sessions and re-selects. Sent by `notify()` on every mutation and by background after auto-save.
+2. `sendMessage({ message: 'dbChanged', sessions, selectedId })` (`src/core/utils/messages.ts`) → every context re-`set`s sessions and re-selects. Sent by `notify()` on every mutation and by background only after a save or prune → receivers drop their pending delete undo, so never broadcast without a change.
 
 ### Commands
 

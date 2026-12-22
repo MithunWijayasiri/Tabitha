@@ -83,6 +83,49 @@ describe("patchSession", () => {
   });
 });
 
+describe("records without windows", () => {
+  function fakeDb(records: unknown[]) {
+    const index = {
+      count: async () => records.length,
+      iterate: async function* () {
+        for (const value of records) yield { value };
+      },
+    };
+
+    (sessionStore as unknown as { dbPromise: unknown }).dbPromise =
+      Promise.resolve({
+        transaction: () => ({ store: { index: () => index } }),
+      });
+  }
+
+  const good = { id: "good", title: "Good", windows: [{ id: 1, tabs: [] }] };
+  const corrupt = { id: "corrupt", title: "Corrupt" };
+
+  it.each([
+    ["first", [corrupt, good]],
+    ["last", [good, corrupt]],
+  ])("are skipped by iterateSessions when %s", async (_, records) => {
+    fakeDb(records);
+
+    const callback = vi.fn();
+
+    await sessionStore.iterateSessions("dateSaved", callback, 50);
+
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback.mock.calls[0]![0]).toEqual([
+      expect.objectContaining({ id: "good", windowsNumber: 1 }),
+    ]);
+  });
+
+  it("are skipped by filterSessions", async () => {
+    fakeDb([corrupt, good]);
+
+    const results = await sessionStore.filterSessions("good");
+
+    expect(results.map(({ id }) => id)).toEqual(["good"]);
+  });
+});
+
 describe("replaceTag", () => {
   it("retags every session found under the old name", async () => {
     const update = vi.fn(async () => {});

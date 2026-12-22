@@ -167,10 +167,20 @@ function build(available: Partial<CommandPorts>): Command[] {
     });
   }
 
-  function deleteAll() {
+  async function deleteAll() {
+    let count: number;
+
+    try {
+      count = await sessionStore.count(); // the list omits unreadable records, the delete does not
+    } catch (error) {
+      notification.error("Delete failed", (error as Error).message);
+
+      return;
+    }
+
     confirmRequest.set({
       title: "Delete all sessions",
-      message: `Delete all ${get(sessions).length} saved sessions? This cannot be undone.`,
+      message: `Delete all ${count} saved sessions? This cannot be undone.`,
       confirmLabel: "Delete",
       run: sessions.removeAll,
     });

@@ -95,7 +95,8 @@ export const sessions = (() => {
     onVisibilityChange: (handler) =>
       document.addEventListener("visibilitychange", handler),
 
-    selectedId: () => get(settings).selectionId,
+    // The view's own selection: a local fallback leaves the shared setting alone.
+    selectedId: () => get(selection)?.id ?? get(settings).selectionId,
 
     select: (session) => selection.set(session),
 
@@ -110,24 +111,31 @@ export const sessions = (() => {
 
       currentSession.set(live);
 
-      if (get(settings).selectionId === "current") selection.set(live);
+      if (get(selection)?.id === "current") selection.set(live);
     },
   });
 
   load();
 
   async function load() {
-    await sessionStore.iterateSessions("dateSaved", set, 50);
+    try {
+      await sessionStore.iterateSessions("dateSaved", set, 50);
 
-    await settings.init(); // to fix inconsistent behaviour with FF and Chrome - need to check
+      await settings.init(); // to fix inconsistent behaviour with FF and Chrome - need to check
 
-    const { selectionId } = get(settings);
+      await current.ready; // "current" holds no value until the first read lands
 
-    await current.ready; // "current" holds no value until the first read lands
+      await selectById(get(settings).selectionId);
 
-    selectById(selectionId);
+      // Only after a full read: TagFilter resets a tag missing from a loaded list.
+      loaded.set(true);
+    } catch (error) {
+      notification.error("Loading sessions failed", (error as Error).message);
 
-    loaded.set(true);
+      await current.ready;
+
+      fallBackToCurrent();
+    }
   }
 
   async function add(session: Session) {
@@ -273,7 +281,8 @@ export const sessions = (() => {
     });
 
     // Only while still selected: the target may be a snapshot taken before the selection moved.
-    if (get(selection)?.id === target.id) selectById(target.id);
+    // Set directly: selectById would supersede a newer selection still hydrating.
+    if (get(selection)?.id === target.id) selection.set(target);
 
     notification.success_info("Session updated");
   }
@@ -430,13 +439,16 @@ export const sessions = (() => {
       action: snapshot
         ? {
             label: "Undo",
-            run: () => queued(undoRemove),
+            run: () => queued(() => undoRemove(target.id)),
           }
         : undefined,
     });
   }
 
-  async function undoRemove() {
+  async function undoRemove(id: SessionSummary["id"]) {
+    // A delete queued before the click replaced the snapshot with another session.
+    if (lastDeleted.peek()?.session.id !== id) return;
+
     let deleted: DeletedSession | undefined;
 
     try {
@@ -444,7 +456,20 @@ export const sessions = (() => {
         sessionStore.saveSession(session),
       );
     } catch (error) {
-      notification.error("Undo failed", (error as Error).message);
+      const detail = (error as Error).message;
+
+      log.error("undo failed:", detail);
+
+      notification.set({
+        type: "error",
+        msg: "Undo failed",
+        detail,
+        duration: 7000,
+        // Another context's change during the save drops the snapshot: nothing left to retry.
+        action: lastDeleted.peek()
+          ? { label: "Retry", run: () => queued(() => undoRemove(id)) }
+          : undefined,
+      });
 
       return;
     }
@@ -506,9 +531,8 @@ export const sessions = (() => {
 
     settings.changeSetting("selectionId", session.id);
 
-    await selectById(session.id);
-
-    notify(get({ subscribe }), session.id);
+    // A superseded or failed selection must not be broadcast to other contexts.
+    if (await selectById(session.id)) notify(get({ subscribe }), session.id);
   }
 
   async function deleteTab(windowIndex: number, tab?: BrowserTab) {
@@ -518,15 +542,13 @@ export const sessions = (() => {
 
     removeTab(target, windowIndex, tab);
 
+    selection.set(target);
+
     if (target.id === "current") {
       currentSession.set(target);
 
-      if (get(settings).selectionId === "current") selection.set(target);
-
       return;
     }
-
-    selection.set(target);
 
     await put(target);
 
@@ -534,20 +556,47 @@ export const sessions = (() => {
       await select(get(currentSession));
   }
 
+  // This view only: a local read error must not replace the selection other contexts share.
+  function fallBackToCurrent() {
+    selection.set(get(currentSession));
+  }
+
+  let selecting = 0;
+
   // Without a call to changeSetting - this is used in certain area where we do not need to save storage.
+  // Resolves true only when the requested session became the selection.
   async function selectById(selectionId: "current" | UUID) {
-    if (selectionId === "current") return selection.set(get(currentSession));
+    const request = ++selecting; // hydrates overlap: only the last request may land
+
+    if (selectionId === "current") {
+      selection.set(get(currentSession));
+
+      return true;
+    }
 
     const summary = get({ subscribe }).find(
       (session) => session.id === selectionId,
     );
 
     if (summary) {
-      selection.set(await sessionStore.hydrate(summary));
-      return;
+      try {
+        const session = await sessionStore.hydrate(summary);
+
+        if (request !== selecting) return false;
+
+        selection.set(session);
+
+        return true;
+      } catch (error) {
+        log.error("select failed:", error);
+
+        if (request !== selecting) return false;
+      }
     }
 
-    return select(get(currentSession));
+    fallBackToCurrent();
+
+    return false;
   }
 
   function notify(sessions: SessionSummary[], selectedId?: UUID | "current") {
@@ -579,7 +628,6 @@ export const sessions = (() => {
       queued(() => replaceTag(from, to)),
     filter,
     remove: (target: SessionSummary) => queued(() => remove(target)),
-    undoRemove: () => queued(undoRemove),
     removeAll: () => queued(removeAll),
     removeTab: (windowIndex: number, tab?: BrowserTab) =>
       queued(() => deleteTab(windowIndex, tab)),
@@ -642,7 +690,11 @@ export const filtered = (() => {
           set(filterTagsAndSort(filteredList, sortMethod, tagsFilter));
         },
         () => {
-          if (request === generation) set([]);
+          if (request !== generation) return;
+
+          filteredList = []; // a sort change would republish the previous query's results
+
+          set([]);
         },
       );
     },

@@ -9,13 +9,16 @@ export async function exportBackup(exportCompressed: boolean = false) {
   const date = new Date();
 
   let sessions: Session[];
+  let skipped: number;
 
   try {
     const summaries: SessionSummary[] = [];
 
-    await sessionStore.iterateSessions("dateSaved", (batch) =>
+    const total = await sessionStore.iterateSessions("dateSaved", (batch) =>
       summaries.push(...batch),
     );
+
+    skipped = total - summaries.length;
 
     sessions = await Promise.all(
       summaries.map((summary) => sessionStore.hydrate(summary)),
@@ -71,4 +74,10 @@ export async function exportBackup(exportCompressed: boolean = false) {
   URL.revokeObjectURL(url);
 
   anchor.remove();
+
+  if (skipped)
+    notification.warning(
+      "Backup is incomplete",
+      `${skipped} unreadable session(s) left out`,
+    );
 }

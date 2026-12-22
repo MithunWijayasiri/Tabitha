@@ -81,7 +81,7 @@ describe("createDeletedSessionUndo", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it("propagates save errors without leaving a stale slot behind", async () => {
+  it("keeps the snapshot when the save fails so undo can be retried", async () => {
     const undo = createDeletedSessionUndo();
     const save = vi.fn(async () => {
       throw new Error("IDB quota");
@@ -90,6 +90,10 @@ describe("createDeletedSessionUndo", () => {
     undo.remember(deletedSession);
 
     await expect(undo.restore(save)).rejects.toThrow("IDB quota");
+
+    const retried = await undo.restore(async () => {});
+
+    expect(retried?.session).toEqual(deletedSession);
     expect(undo.peek()).toBeUndefined();
   });
 });

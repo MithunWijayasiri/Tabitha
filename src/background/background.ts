@@ -58,10 +58,11 @@ browser.alarms.onAlarm.addListener((alarm) => {
       } as Settings),
     ]);
 
-    if (count > autoSaveMaxSessions)
-      await sessionStore.deleteLastAutosavedSession(
-        count - autoSaveMaxSessions,
-      );
+    // Only a prune is left to announce: saveSession broadcasts its own save, and
+    // a broadcast without a change would drop a pending undo in open views.
+    if (count <= autoSaveMaxSessions) return;
+
+    await sessionStore.deleteLastAutosavedSession(count - autoSaveMaxSessions);
 
     await sessionStore.iterateSessions("dateSaved", (sessions) => {
       sendMessage({ message: "dbChanged", sessions, selectedId: selectionId });

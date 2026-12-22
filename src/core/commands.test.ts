@@ -54,6 +54,7 @@ const mocks = vi.hoisted(() => {
     patch: vi.fn(async () => {}),
     select: vi.fn(async () => {}),
     hydrate: vi.fn(async (session: unknown) => session),
+    count: vi.fn(async () => 0),
     exportBackup: vi.fn(),
     openFullView: vi.fn(),
     openOptions: vi.fn(),
@@ -90,7 +91,7 @@ vi.mock("@/core/utils", () => ({
     theme === "system" ? "light" : theme === "light" ? "dark" : "system",
   openFullView: mocks.openFullView,
   openOptions: mocks.openOptions,
-  sessionStore: { hydrate: mocks.hydrate },
+  sessionStore: { hydrate: mocks.hydrate, count: mocks.count },
 }));
 
 const session = { id: "current", windows: [{}], tabsNumber: 2 };
@@ -294,14 +295,15 @@ describe("delete", () => {
     expect(mocks.remove).toHaveBeenCalledWith({ id: "a", title: "A" });
   });
 
-  it("counts the sessions when delete-all opens its confirm", () => {
+  it("counts every stored session, listed or not, when delete-all opens its confirm", async () => {
     mocks.list.set([{ id: "a" }, { id: "b" }]);
+    mocks.count.mockResolvedValueOnce(3);
 
-    get(commands)
+    await get(commands)
       .find((command) => command.title === "Delete all sessions")!
       .run();
 
-    expect(get(confirmRequest)?.message).toContain("Delete all 2");
+    expect(get(confirmRequest)?.message).toContain("Delete all 3");
   });
 });
 
