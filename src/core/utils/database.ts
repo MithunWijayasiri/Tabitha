@@ -200,6 +200,13 @@ class SessionStore {
     return db.delete("sessions", session.id as UUID);
   }
 
+  /** Every stored record, including those `iterateSessions` skips. */
+  async count() {
+    const db = await this.db;
+
+    return db.count("sessions");
+  }
+
   async getAutosavedCount() {
     const db = await this.db;
 

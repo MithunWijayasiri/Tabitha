@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   iterateSessions: vi.fn(),
   hydrate: vi.fn(),
   filterSessions: vi.fn(),
+  deleteSession: vi.fn(),
+  saveSession: vi.fn(),
 }));
 
 vi.mock("webextension-polyfill", () => {
@@ -107,13 +109,18 @@ describe("load", () => {
   it("finishes and reports the error when the list cannot be read", async () => {
     mocks.iterateSessions.mockRejectedValue(new Error("corrupt"));
 
-    const { sessions, notification } = await loadStores();
+    const { sessions, notification } = await import("@/core/state");
 
-    expect(get(notification)).toMatchObject({
-      type: "error",
-      detail: "corrupt",
-    });
-    expect(get(sessions.selection)?.id).toBe("current");
+    await vi.waitFor(() =>
+      expect(get(notification)).toMatchObject({
+        type: "error",
+        detail: "corrupt",
+      }),
+    );
+    await vi.waitFor(() => expect(get(sessions.selection)?.id).toBe("current"));
+
+    // TagFilter resets the shared tag filter once the list counts as loaded.
+    expect(get(sessions.loaded)).toBe(false);
   });
 });
 
@@ -139,7 +146,7 @@ describe("selection", () => {
     expect(broadcasts()).toEqual(["b"]);
   });
 
-  it("falls back to the current session when the record is gone", async () => {
+  it("falls back to the current session in this view only when hydrate fails", async () => {
     const { sessions, settings } = await loadStores();
 
     mocks.hydrate.mockRejectedValueOnce(new Error("not found"));
@@ -147,8 +154,42 @@ describe("selection", () => {
     await sessions.selection.select(a);
 
     expect(get(sessions.selection).id).toBe("current");
-    expect(get(settings).selectionId).toBe("current");
+    expect(get(settings).selectionId).toBe("a");
     expect(broadcasts()).toEqual([]);
+  });
+});
+
+describe("undo", () => {
+  it("does not restore another session deleted while Retry was showing", async () => {
+    const { sessions, notification } = await loadStores();
+
+    await sessions.remove(a);
+
+    mocks.saveSession.mockRejectedValueOnce(new Error("quota"));
+    await get(notification).action!.run();
+
+    const retry = get(notification).action!;
+    expect(retry.label).toBe("Retry");
+
+    const deletingB = sessions.remove(b);
+    await retry.run();
+    await deletingB;
+
+    expect(mocks.saveSession).toHaveBeenCalledTimes(1);
+    expect(get(notification).msg).toBe("Session deleted");
+  });
+
+  it("restores the session when Retry succeeds", async () => {
+    const { sessions, notification } = await loadStores();
+
+    await sessions.remove(a);
+
+    mocks.saveSession.mockRejectedValueOnce(new Error("quota"));
+    await get(notification).action!.run();
+    await get(notification).action!.run();
+
+    expect(get(sessions).map(({ id }) => id)).toContain("a");
+    expect(get(notification).msg).toBe("Session restored");
   });
 });
 

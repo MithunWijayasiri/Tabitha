@@ -31,7 +31,8 @@ Every `sessions` mutation goes through one FIFO queue (`createSerializer`, `seri
 ## `selection`
 
 - `selectById` hydrates async; request counter → last request wins. Returns `true` only when the requested session landed; `select` broadcasts only then.
-- Missing record or failed hydrate → `fallBackToCurrent`, no broadcast: this context's list may still hold a session another context deleted.
+- Missing record or failed read → `fallBackToCurrent`: this view only, no broadcast, no `selectionId` write — a local read error must not replace the selection other contexts share. "Is current selected?" → check `selection`, not `settings.selectionId`.
+- `loaded` → `true` only after a full read; `TagFilter` resets the shared tag filter when a loaded list lacks the tag.
 - Updating the already selected session → `selection.set`, not `selectById` — that supersedes a newer selection still hydrating.
 
 ## `filtered`
@@ -44,7 +45,7 @@ Lists hold hundreds of tabs; windows must never be resident in list context.
 
 - `SessionSummary` — list shape, no `windows`; `sites` (top domains counted at save) drives the row breakdown.
 - `Session` — adds `windows`. Held only by `sessions.selection` and `currentSession`.
-- `iterateSessions`/`filterSessions` return summaries; `sessionStore.hydrate` is the only route to windows; `sessions.put()` takes a `Session`, stores a summary.
+- `iterateSessions`/`filterSessions` pass on summaries and skip records without `windows`; `iterateSessions` resolves to the stored total → total − listed = skipped; `sessionStore.hydrate` is the only route to windows; `sessions.put()` takes a `Session`, stores a summary.
 - Title/tag edits → `sessions.patch(id, fields)`: merges into the stored record in one transaction. `put` of a pre-modal snapshot would restore tabs another context removed, or recreate a session it deleted.
 - Tag rename/delete → `sessions.replaceTag(from, to?)`: the settings key and every session tagged `from` change together, else the old name lives on as a tag. `Autosave` sessions are never retagged — pruning deletes by that name.
 - Trusting a list item to have `windows` reintroduces the memory regression.

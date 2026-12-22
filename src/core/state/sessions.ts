@@ -95,7 +95,8 @@ export const sessions = (() => {
     onVisibilityChange: (handler) =>
       document.addEventListener("visibilitychange", handler),
 
-    selectedId: () => get(settings).selectionId,
+    // The view's own selection: a local fallback leaves the shared setting alone.
+    selectedId: () => get(selection)?.id ?? get(settings).selectionId,
 
     select: (session) => selection.set(session),
 
@@ -110,7 +111,7 @@ export const sessions = (() => {
 
       currentSession.set(live);
 
-      if (get(settings).selectionId === "current") selection.set(live);
+      if (get(selection)?.id === "current") selection.set(live);
     },
   });
 
@@ -125,14 +126,15 @@ export const sessions = (() => {
       await current.ready; // "current" holds no value until the first read lands
 
       await selectById(get(settings).selectionId);
+
+      // Only after a full read: TagFilter resets a tag missing from a loaded list.
+      loaded.set(true);
     } catch (error) {
       notification.error("Loading sessions failed", (error as Error).message);
 
       await current.ready;
 
       fallBackToCurrent();
-    } finally {
-      loaded.set(true);
     }
   }
 
@@ -437,13 +439,16 @@ export const sessions = (() => {
       action: snapshot
         ? {
             label: "Undo",
-            run: () => queued(undoRemove),
+            run: () => queued(() => undoRemove(target.id)),
           }
         : undefined,
     });
   }
 
-  async function undoRemove() {
+  async function undoRemove(id: SessionSummary["id"]) {
+    // A delete queued before the click replaced the snapshot with another session.
+    if (lastDeleted.peek()?.session.id !== id) return;
+
     let deleted: DeletedSession | undefined;
 
     try {
@@ -462,7 +467,7 @@ export const sessions = (() => {
         duration: 7000,
         // Another context's change during the save drops the snapshot: nothing left to retry.
         action: lastDeleted.peek()
-          ? { label: "Retry", run: () => queued(undoRemove) }
+          ? { label: "Retry", run: () => queued(() => undoRemove(id)) }
           : undefined,
       });
 
@@ -537,15 +542,13 @@ export const sessions = (() => {
 
     removeTab(target, windowIndex, tab);
 
+    selection.set(target);
+
     if (target.id === "current") {
       currentSession.set(target);
 
-      if (get(settings).selectionId === "current") selection.set(target);
-
       return;
     }
-
-    selection.set(target);
 
     await put(target);
 
@@ -553,10 +556,8 @@ export const sessions = (() => {
       await select(get(currentSession));
   }
 
-  // No broadcast: the list here may still hold a session another context deleted.
+  // This view only: a local read error must not replace the selection other contexts share.
   function fallBackToCurrent() {
-    settings.changeSetting("selectionId", "current");
-
     selection.set(get(currentSession));
   }
 
@@ -627,7 +628,6 @@ export const sessions = (() => {
       queued(() => replaceTag(from, to)),
     filter,
     remove: (target: SessionSummary) => queued(() => remove(target)),
-    undoRemove: () => queued(undoRemove),
     removeAll: () => queued(removeAll),
     removeTab: (windowIndex: number, tab?: BrowserTab) =>
       queued(() => deleteTab(windowIndex, tab)),
