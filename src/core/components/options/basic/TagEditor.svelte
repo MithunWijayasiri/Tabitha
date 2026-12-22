@@ -7,8 +7,8 @@
 
   let addedTag = { name: "", ...defaultTagStyle };
 
-  /** Names being edited, keyed by the saved name. */
-  let drafts: Record<string, string> = {};
+  // Names being edited, keyed by the saved name. No prototype: "constructor" is a valid tag.
+  let drafts: Record<string, string> = Object.create(null);
 
   async function rename(from: string) {
     const to = drafts[from]?.trim();

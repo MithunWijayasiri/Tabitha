@@ -325,8 +325,6 @@ export const sessions = (() => {
   }
 
   async function replaceTag(from: string, to?: string) {
-    lastDeleted.clear();
-
     let renamed: SessionSummary[];
 
     try {
@@ -336,6 +334,11 @@ export const sessions = (() => {
 
       return false;
     }
+
+    // Nothing retagged: a broadcast would still drop other contexts' delete undo.
+    if (!renamed.length) return true;
+
+    lastDeleted.clear();
 
     const byId = new Map(renamed.map((session) => [session.id, session]));
 
