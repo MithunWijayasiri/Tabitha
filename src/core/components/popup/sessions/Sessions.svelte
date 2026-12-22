@@ -10,7 +10,7 @@
     CurrentSession,
   } from "@/core/components";
   import { provideCommandPorts, runCommand } from "@/core/commands";
-  import type { Session as SessionData } from "@/core/types";
+  import type { SessionSummary } from "@/core/types";
 
   const selection = sessions.selection;
 
@@ -24,7 +24,7 @@
 
   let tagsShow = false;
   // Snapshotted when the modal opens: a dbChanged broadcast can move the selection meanwhile.
-  let tagTarget: SessionData | undefined;
+  let tagTarget: Pick<SessionSummary, "id" | "tag"> | undefined;
 
   $: visible = $filtered ?? [];
 
@@ -75,8 +75,8 @@
           session={item}
           on:renameModal={() => runCommand("rename")}
           on:deleteModal={() => runCommand("delete")}
-          on:tagsModal={() => {
-            tagTarget = $selection;
+          on:tagsModal={(event) => {
+            tagTarget = event.detail;
             tagsShow = true;
           }}
         />

@@ -163,8 +163,9 @@
       title={session?.tag ? "Change tag" : "Add tag"}
       class="text-base text-ink-muted hover:text-accent-focus"
       on:click={async () => {
+        const { id, tag } = session; // the row can be reused during the await
         await selected.select(session);
-        dispatch("tagsModal");
+        dispatch("tagsModal", { id, tag });
       }}
     />
 
