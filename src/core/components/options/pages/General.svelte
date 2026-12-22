@@ -190,7 +190,7 @@ file:///*/*`}
   message="Put every setting back to its default? Your saved sessions are kept."
   confirmLabel="Reset"
   on:confirm={() => {
-    settings.clear();
+    reschedule(settings.clear());
     resetShow = false;
   }}
 />

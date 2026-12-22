@@ -21,7 +21,7 @@ async function createTimer() {
     browser.alarms.get("tabitha-autosave"),
   ]);
 
-  // "Reset all settings" only clears storage; the alarm outlives it.
+  // The alarm lives outside storage: "Reset all settings" turns autosave off but leaves it.
   if (!settings.autoSave) {
     await browser.alarms.clear("tabitha-autosave");
 
