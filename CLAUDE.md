@@ -16,6 +16,7 @@ npm run build:ff     # Firefox production -> dist/firefox/
 npm run check        # svelte-check (only type gate)
 npm run lint         # prettier --check && eslint
 npm test             # vitest run
+npm run test:coverage # vitest run + coverage of src/**/*.ts -> coverage/lcov.info
 npm run format       # prettier --write
 ```
 
