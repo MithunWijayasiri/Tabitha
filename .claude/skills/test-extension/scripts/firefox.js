@@ -4,7 +4,15 @@ import path from "node:path";
 import vm from "node:vm";
 import { Builder, Key, Origin } from "selenium-webdriver";
 import firefox from "selenium-webdriver/firefox.js";
-import { ROOT, sleep, until, cleanup, centerOf, savePng } from "./lib.js";
+import {
+  ROOT,
+  sleep,
+  until,
+  bounded,
+  cleanup,
+  centerOf,
+  savePng,
+} from "./lib.js";
 
 const ADDON_ID = "tabitha@mithunwijayasiri.dev";
 const WIDGET_ID = "tabitha_mithunwijayasiri_dev-browser-action";
@@ -12,6 +20,7 @@ const WIDGET_ID = "tabitha_mithunwijayasiri_dev-browser-action";
 const UUID = "11111111-2222-4333-8444-555555555555";
 const BASE = `moz-extension://${UUID}/`;
 const POPUP = `document.querySelector('browser.webextension-popup-browser')`;
+const QUIT_TIMEOUT_MS = 15_000;
 const KEYS = {
   Control: Key.CONTROL,
   Shift: Key.SHIFT,
@@ -183,7 +192,9 @@ export default async function launchFirefox(shots) {
   };
 
   const close = async () => {
-    await cleanup("Firefox did not quit", () => driver?.quit());
+    await cleanup("Firefox did not quit", () =>
+      bounded("quit", QUIT_TIMEOUT_MS, driver?.quit()),
+    );
     await cleanup("profile was not deleted", () =>
       fs.rmSync(profile, {
         recursive: true,

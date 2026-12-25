@@ -5,7 +5,15 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 import { chromium } from "@playwright/test";
-import { ROOT, sleep, until, cleanup, centerOf, savePng } from "./lib.js";
+import {
+  ROOT,
+  sleep,
+  until,
+  bounded,
+  cleanup,
+  centerOf,
+  savePng,
+} from "./lib.js";
 
 const REPLY_TIMEOUT_MS = 15_000;
 const LEFT = 2;
@@ -29,18 +37,6 @@ const virtualKey = (key) => {
   if (!/^[a-z0-9]$/i.test(key)) throw new Error(`unknown key: ${key}`);
   return key.toUpperCase().charCodeAt(0);
 };
-
-/** Settles with the first of promises, or rejects when none settles in time. */
-const bounded = (label, ...promises) =>
-  Promise.race([
-    ...promises,
-    new Promise((_, reject) => {
-      setTimeout(
-        () => reject(new Error(`timeout: ${label}`)),
-        REPLY_TIMEOUT_MS,
-      ).unref();
-    }),
-  ]);
 
 function startOsInput() {
   // Ends when Node exits, which closes its stdin.
@@ -67,6 +63,7 @@ function startOsInput() {
   return async (command) => {
     const reply = await bounded(
       `OS input ${command.split(" ")[0]}`,
+      REPLY_TIMEOUT_MS,
       new Promise((resolve) => {
         waiting.push(resolve);
         ps.stdin.write(`${command}\n`);
@@ -97,6 +94,7 @@ async function connect(target) {
   const send = async (method, params = {}) => {
     const { result, error } = await bounded(
       method,
+      REPLY_TIMEOUT_MS,
       new Promise((resolve) => {
         waiting.set(++id, resolve);
         ws.send(JSON.stringify({ id, method, params }));

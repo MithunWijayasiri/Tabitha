@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { ROOT, button, sleep, startServer, until } from "./lib.js";
+import { ROOT, bounded, button, sleep, startServer, until } from "./lib.js";
 
 const TIMEOUT_MS = 60_000;
 
@@ -23,9 +23,13 @@ async function main() {
   console.log(`[${browserName}] screenshots: ${shots}`);
   // Ctrl+C or a missing await ends the scenario, not the process, so cleanup still runs.
   const aborted = new Promise((_, reject) => {
-    process.on("SIGINT", () => reject(new Error("interrupted")));
+    process.on("SIGINT", () => {
+      // Set here too: it can arrive after the scenario already passed.
+      process.exitCode = 1;
+      reject(new Error("interrupted"));
+    });
     process.on("unhandledRejection", (error) => {
-      // Set and printed here too: it can arrive after the scenario already passed.
+      // Same, and printed: nothing reports the rejection by then.
       process.exitCode = 1;
       console.error(`FAIL: call without await: ${error?.message ?? error}`);
       reject(error);
@@ -34,11 +38,13 @@ async function main() {
   aborted.catch(() => {});
   const server = await startServer();
   try {
-    const browser = await launch(shots);
-    let timer;
+    // Not raced with aborted: giving up on a launch would leave its browser running.
+    const browser = await bounded("launch", TIMEOUT_MS, launch(shots));
     try {
       // Own deadline instead of an outer kill, which would leave the browser and its profile behind.
-      await Promise.race([
+      await bounded(
+        "scenario",
+        TIMEOUT_MS,
         scenario({
           ...browser,
           browserName,
@@ -50,16 +56,9 @@ async function main() {
             console.log(`[${browserName}] ${label}:`, JSON.stringify(value)),
         }),
         aborted,
-        new Promise((_, reject) => {
-          timer = setTimeout(
-            () => reject(new Error("scenario timed out")),
-            TIMEOUT_MS,
-          );
-        }),
-      ]);
+      );
       console.log(`[${browserName}] PASS`);
     } finally {
-      clearTimeout(timer);
       await browser.close();
     }
   } finally {

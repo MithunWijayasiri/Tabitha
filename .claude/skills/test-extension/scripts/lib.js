@@ -25,6 +25,15 @@ export async function until(fn, label, timeout = 8000) {
   );
 }
 
+/** Settles with the first of promises, or rejects when none settles in time. */
+export const bounded = (label, ms, ...promises) =>
+  Promise.race([
+    ...promises,
+    new Promise((_, reject) => {
+      setTimeout(() => reject(new Error(`timeout: ${label}`)), ms).unref();
+    }),
+  ]);
+
 /** Runs a cleanup step. Failure is reported, not thrown, so it cannot hide the scenario's error. */
 export async function cleanup(failure, step) {
   try {
