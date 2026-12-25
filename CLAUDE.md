@@ -21,10 +21,14 @@ npm run test:e2e     # build + E2E, both browsers (test:e2e:chrome / test:e2e:fi
 npm run format       # prettier --write
 ```
 
-- Gates: `check` + `lint` + `test` + `test:e2e`; CI also runs both builds.
+- Before push: `check` + the affected test cases only. Never run entire suites locally (`npm test`, `test:coverage`, `test:e2e*`) — CI runs them, plus `lint` and both builds.
+  - Unit: `npx vitest run <file>`
+  - E2E: `npm run build && npx playwright test --project=chromium <spec> -g "<name>"`; Firefox: `build:ff` + `--project=firefox`.
 - Unit tests: `vitest`, pure TS only, `*.test.ts` next to the module.
 - E2E: `tests/chrome/` (Playwright), `tests/firefox/` (Selenium under the Playwright runner — Playwright cannot load extensions in Firefox). Both run the production builds; `HEADED=1` shows the browser.
 - UI or browser behavior change → cover it in both suites, including refusal/no-op cases, and check it with the `test-extension` skill before reporting done. Chromium passing proves nothing about Firefox.
+- Verify in both browsers yourself before reporting done; never leave a gap you can close, such as "not tested in Firefox". Cannot verify something → ask the user to do it and say what to check.
+- Task done → delete leftover temp-dir folders from `test-extension` runs (`tabitha-shots-*`; `tabitha-chrome-*` / `tabitha-firefox-*` from an interrupted run).
 - `test.fail()` in a spec = known product bug in the assertion after it. Fixing the bug → delete that line.
 - `npx playwright install chromium` once + after every `@playwright/test` version change (incl. Dependabot bumps); `npm install` does not download it.
 - CI E2E jobs on PRs run by changed path (`changes` job in `.github/workflows/ci.yml`): unlisted paths run both. New file neither suite reads → list it there.

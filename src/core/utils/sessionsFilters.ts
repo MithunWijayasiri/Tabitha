@@ -53,7 +53,7 @@ export function matchesTabQuery(tab: BrowserTab, query: string): boolean {
 
   return (
     !!tab.title?.toLowerCase().includes(needle) ||
-    !!tab.url?.toLowerCase().includes(needle)
+    (typeof tab.url === "string" && tab.url.toLowerCase().includes(needle))
   );
 }
 
