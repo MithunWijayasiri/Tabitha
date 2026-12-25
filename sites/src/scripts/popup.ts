@@ -7,6 +7,7 @@ import {
 import { isPlainKey, watchInView } from "./motion";
 import {
   firstView,
+  isSaved,
   renderList,
   renderPane,
   selection,
@@ -68,6 +69,10 @@ function say(message: string, undo?: () => void) {
 }
 
 function select(id: string) {
+  // The filter may be hiding the row this has to show.
+  if (id !== "current" && !visible(view).some((session) => session.id === id))
+    search.value = view.query = "";
+
   view.selected = id;
   render();
   find("[data-selected]").scrollIntoView({
@@ -89,7 +94,7 @@ function step(delta: 1 | -1) {
 }
 
 function save() {
-  if (view.currentSaved) return say("Change a tab before saving again");
+  if (isSaved(view)) return say("Change a tab before saving again");
 
   const id = `saved-${Date.now()}`;
 
@@ -102,7 +107,7 @@ function save() {
     }),
     ago: "just now",
   });
-  view.currentSaved = true;
+  view.savedAs = id;
   search.value = view.query = "";
   select(id);
   find(`[data-id="${id}"]`).classList.add("added");
@@ -113,7 +118,7 @@ function rename() {
   if (view.selected === "current") return say("Select a saved session");
 
   view.renaming = view.selected;
-  render();
+  select(view.selected);
 
   const form = find<HTMLFormElement>("[data-rename]");
   const input = form.querySelector("input")!;
@@ -163,6 +168,12 @@ function retag() {
 function togglePalette(open = palette.hidden) {
   palette.hidden = !open;
 
+  // The palette covers the rest of the popup, so focus must not reach it.
+  for (const part of popup.querySelectorAll<HTMLElement>(
+    ":scope > :not([data-palette])",
+  ))
+    part.inert = !palette.hidden;
+
   if (!open) return paletteInput.blur();
 
   paletteInput.value = "";
@@ -188,10 +199,7 @@ function listCommands() {
         button.textContent = action;
         hint.textContent = keys.join(" + ");
         button.append(hint);
-        button.addEventListener("click", () => {
-          togglePalette(false);
-          run(id);
-        });
+        button.addEventListener("click", () => run(id));
         item.append(button);
 
         return item;
@@ -215,6 +223,7 @@ function run(id: CommandId) {
 
   key.classList.add("down");
   setTimeout(() => key.classList.remove("down"), 160);
+  if (id !== "palette") togglePalette(false);
   commands[id]();
 }
 
@@ -230,7 +239,9 @@ popup.addEventListener("click", (ev) => {
   else if ("theme" in button.dataset)
     popup.dataset.theme = popup.dataset.theme === "dark" ? "light" : "dark";
   else if (collapse) {
-    if (!view.collapsed.delete(collapse)) view.collapsed.add(collapse);
+    const tabs = selection(view).windows[Number(collapse)]!;
+
+    if (!view.collapsed.delete(tabs)) view.collapsed.add(tabs);
     render();
   } else if (tab) {
     const [window, index] = tab.split(":").map(Number) as [number, number];
@@ -238,7 +249,7 @@ popup.addEventListener("click", (ev) => {
 
     windows[window]!.splice(index, 1);
     if (!windows[window]!.length) windows.splice(window, 1);
-    if (view.selected === "current") view.currentSaved = false;
+    if (view.selected === "current") view.savedAs = undefined;
     render();
   } else if (rowAction) {
     select(button.closest<HTMLElement>("[data-id]")!.dataset.id!);
@@ -298,7 +309,7 @@ addEventListener("keydown", (ev) => {
   const binding = resolveKeybinding(ev);
 
   if (!binding || !inView()) return;
-  if (binding.id !== "palette" && !isPlainKey(ev)) return;
+  if (binding.id !== "palette" && (!palette.hidden || !isPlainKey(ev))) return;
 
   ev.preventDefault();
   run(binding.id);

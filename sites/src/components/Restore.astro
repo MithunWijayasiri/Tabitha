@@ -54,6 +54,7 @@ const total = windows.reduce((sum, count) => sum + count, 0);
   const bulbs = [...board.querySelectorAll<HTMLElement>("button")];
 
   let run = 0;
+  let played = false;
 
   function light(bulb: HTMLElement) {
     bulb.dataset.lit = "";
@@ -63,6 +64,8 @@ const total = windows.reduce((sum, count) => sum + count, 0);
   /** Screws the bulbs in one by one; `eager` lights each as it lands. */
   async function replay(eager: boolean) {
     const mine = ++run;
+
+    played = true;
 
     for (const bulb of bulbs) {
       delete bulb.dataset.lit;
@@ -87,19 +90,18 @@ const total = windows.reduce((sum, count) => sum + count, 0);
   board.addEventListener("click", (ev) => {
     const bulb = (ev.target as Element).closest<HTMLElement>("button");
 
-    if (bulb) light(bulb);
+    if (!bulb) return;
+
+    played = true;
+    light(bulb);
   });
 
   section.querySelector("[data-lazy]")!.addEventListener("click", () => replay(false));
   section.querySelector("[data-eager]")!.addEventListener("click", () => replay(true));
 
-  let played = false;
-
+  // Plays by itself once, unless a visitor has already used the board.
   watchInView(section, (inView) => {
-    if (!inView || played) return;
-
-    played = true;
-    replay(false);
+    if (inView && !played) replay(false);
   });
 </script>
 

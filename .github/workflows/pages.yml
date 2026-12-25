@@ -9,6 +9,8 @@ on:
       - "sites/**"
       # The page renders its shortcuts from this file.
       - "src/core/constants/keymap.ts"
+      # The popup demo embeds these.
+      - "public/icons/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 

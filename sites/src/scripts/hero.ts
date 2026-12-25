@@ -16,8 +16,7 @@ let state: State = "open";
 let busy = false;
 
 const tabs = () => [...strip.querySelectorAll<HTMLElement>("[data-tab]")];
-const wait = (ms: number) =>
-  new Promise((resolve) => setTimeout(resolve, still ? 0 : ms));
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const labels: Record<State, (count: number) => string> = {
   open: (count) => `Save all ${count} tabs`,
@@ -101,7 +100,7 @@ async function save() {
 async function close() {
   for (const tab of tabs().reverse()) {
     tab.style.display = "none";
-    await wait(16);
+    if (!still) await wait(16);
   }
 
   enter("closed");

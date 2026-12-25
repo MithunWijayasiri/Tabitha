@@ -3,12 +3,13 @@ import type { Session, Tab } from "@/data/sessions";
 
 export interface View {
   current: Session;
-  /** True once the open tabs are saved and nothing has changed since. */
-  currentSaved: boolean;
+  /** The session the open tabs were saved as, until one of them changes. */
+  savedAs?: string;
   sessions: Session[];
   selected: string;
   query: string;
-  collapsed: Set<string>;
+  /** Holds the windows themselves, because removing one shifts the indexes. */
+  collapsed: Set<Tab[]>;
   renaming?: string;
 }
 
@@ -49,6 +50,10 @@ export const visible = ({ sessions, query }: View) =>
 export const selection = ({ current, sessions, selected }: View) =>
   sessions.find(({ id }) => id === selected) ?? current;
 
+/** False again once that saved session is deleted. */
+export const isSaved = ({ sessions, savedAs }: View) =>
+  sessions.some(({ id }) => id === savedAs);
+
 /** The same three most common sites the extension lists, then the rest. */
 function siteChips(windows: Tab[][]) {
   const counts = new Map<string, number>();
@@ -78,7 +83,7 @@ const actions = [
 ];
 
 export function renderList(view: View) {
-  const { current, currentSaved, selected, query, renaming } = view;
+  const { current, selected, query, renaming } = view;
   const rows = visible(view);
 
   const row = (session: Session) => `
@@ -107,7 +112,7 @@ export function renderList(view: View) {
         ${facts(plural(current.windows.length, "window"), plural(tabCount(current), "tab"))}
         ${siteChips(current.windows)}
       </button>
-      <button type="button" class="save" data-key="save" data-save ${currentSaved ? "disabled" : ""}>Save</button>
+      <button type="button" class="save" data-key="save" data-save ${isSaved(view) ? "disabled" : ""}>Save</button>
     </div>
     ${rows.length ? `<ul>${rows.map(row).join("")}</ul>` : `<p class="empty">No session or tab matches “${escape(query)}”.</p>`}`;
 }
@@ -126,15 +131,14 @@ export function renderPane(view: View) {
 
     if (!shown.length) return "";
 
-    const key = `${session.id}-${index}`;
-    const closed = collapsed.has(key);
+    const closed = collapsed.has(tabs);
 
     return `
       <li>
         <div class="window">
           ${icon("window")}<span>Window ${index + 1}</span><i></i>
           <span>${query ? `${shown.length} of ${plural(tabs.length, "tab")}` : plural(tabs.length, "tab")}</span>
-          <button type="button" data-collapse="${key}" data-key="fold-${key}" aria-expanded="${!closed}" aria-label="${closed ? "Show" : "Hide"} the tabs in window ${index + 1}">${icon(closed ? "expand" : "collapse")}</button>
+          <button type="button" data-collapse="${index}" data-key="fold-${session.id}-${index}" aria-expanded="${!closed}" aria-label="${closed ? "Show" : "Hide"} the tabs in window ${index + 1}">${icon(closed ? "expand" : "collapse")}</button>
         </div>
         ${
           closed
@@ -178,7 +182,6 @@ export const summary = ({ sessions }: View) =>
 
 export const firstView = (current: Session): View => ({
   current,
-  currentSaved: false,
   sessions: structuredClone(saved),
   selected: "talk",
   query: "",
