@@ -30,6 +30,16 @@ test("a current tab in another window is switched to, not reopened", async ({
   await openView();
   await openWindow(view, [server.url("Gamma"), server.url("Delta")]);
   await view.bringToFront();
+  // Headless Chromium never moves the last focused window: record the request.
+  await view.evaluate(() => {
+    const update = chrome.windows.update.bind(chrome.windows);
+
+    chrome.windows.update = (id, info) => {
+      if (info.focused) document.body.dataset.focused = String(id);
+
+      return update(id, info);
+    };
+  });
   await view.getByRole("link", { name: "Delta" }).click();
 
   await expect
@@ -43,6 +53,17 @@ test("a current tab in another window is switched to, not reopened", async ({
       }),
     )
     .toBe(server.url("Delta"));
+
+  const delta = await view.evaluate(async (url) => {
+    const tabs = await chrome.tabs.query({});
+
+    return tabs.find((tab) => tab.url === url)!.windowId;
+  }, server.url("Delta"));
+
+  await expect(view.locator("body")).toHaveAttribute(
+    "data-focused",
+    String(delta),
+  );
   expect((await webTabs(view)).map((tab) => tab.url)).toHaveLength(2);
 });
 

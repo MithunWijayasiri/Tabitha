@@ -31,6 +31,12 @@ test("a current tab in another window is switched to, not reopened", async ({
        .then(() => true)`,
     JSON.stringify([url("Gamma"), url("Delta")]),
   );
+  // The new window took focus: hand it back, so only the click can move it.
+  await app.run(
+    `return browser.windows.getCurrent()
+       .then(({ id }) => browser.windows.update(id, { focused: true }))
+       .then(() => true)`,
+  );
   await app.click(tabLink("Delta"));
 
   await expect
