@@ -21,7 +21,9 @@ npm run test:e2e     # build + E2E, both browsers (test:e2e:chrome / test:e2e:fi
 npm run format       # prettier --write
 ```
 
-- Gates: `check` + `lint` + `test` + `test:e2e`, all green before push; CI also runs both builds.
+- Before push: `check` + the affected test cases only. Never run entire suites locally (`npm test`, `test:coverage`, `test:e2e*`) — CI runs them, plus `lint` and both builds.
+  - Unit: `npx vitest run <file>`
+  - E2E: `npm run build && npx playwright test --project=chromium <spec> -g "<name>"`; Firefox: `build:ff` + `--project=firefox`.
 - Unit tests: `vitest`, pure TS only, `*.test.ts` next to the module.
 - E2E: `tests/chrome/` (Playwright), `tests/firefox/` (Selenium under the Playwright runner — Playwright cannot load extensions in Firefox). Both run the production builds; `HEADED=1` shows the browser.
 - UI or browser behavior change → cover it in both suites, including refusal/no-op cases, and check it with the `test-extension` skill before reporting done. Chromium passing proves nothing about Firefox.
