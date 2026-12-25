@@ -216,6 +216,8 @@ test("exporting with no sessions downloads nothing", async ({ app }) => {
 });
 
 test("bad and repeated imports add nothing", async ({ app }, testInfo) => {
+  test.skip(!process.env.CI, "endpoint security can block file imports");
+
   const file = (name: string, content: string) => {
     const target = testInfo.outputPath(name);
 
