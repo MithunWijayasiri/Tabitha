@@ -37,31 +37,36 @@ async function main() {
   });
   aborted.catch(() => {});
   const server = await startServer();
+  let close;
   try {
-    // Not raced with aborted: giving up on a launch would leave its browser running.
-    const browser = await bounded("launch", TIMEOUT_MS, launch(shots));
-    try {
-      // Own deadline instead of an outer kill, which would leave the browser and its profile behind.
-      await bounded(
-        "scenario",
-        TIMEOUT_MS,
-        scenario({
-          ...browser,
-          browserName,
-          url: server.url,
-          button,
-          sleep,
-          until,
-          log: (label, value) =>
-            console.log(`[${browserName}] ${label}:`, JSON.stringify(value)),
-        }),
-        aborted,
-      );
-      console.log(`[${browserName}] PASS`);
-    } finally {
-      await browser.close();
-    }
+    // Own deadlines instead of an outer kill, which would leave the browser and its profile behind.
+    // Not raced with aborted: a browser still about to start would escape close.
+    const browser = await bounded(
+      "launch",
+      TIMEOUT_MS,
+      // Handed over before launch ends, so a launch that never does can be closed too.
+      launch(shots, (step) => {
+        close = step;
+      }),
+    );
+    await bounded(
+      "scenario",
+      TIMEOUT_MS,
+      scenario({
+        ...browser,
+        browserName,
+        url: server.url,
+        button,
+        sleep,
+        until,
+        log: (label, value) =>
+          console.log(`[${browserName}] ${label}:`, JSON.stringify(value)),
+      }),
+      aborted,
+    );
+    console.log(`[${browserName}] PASS`);
   } finally {
+    await close?.();
     server.close();
   }
 }

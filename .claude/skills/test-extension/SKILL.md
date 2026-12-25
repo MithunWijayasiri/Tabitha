@@ -79,4 +79,4 @@ export default async (s) => {
 - `spawn … ENOENT` (Chromium) → Playwright's Chromium is not installed: `npx playwright install chromium`.
 - `popup is not open` (Firefox), `connection closed: …/popup/index.html` (Chromium) → the popup closed; reopen with `s.openPopup()`.
 - `call without await` → the scenario is missing an `await`.
-- Do not kill a run: it leaves the browser and its temp profile behind. The scenario is cut off after 60 s, then cleanup runs.
+- Do not kill a run: it leaves the browser and its temp profile behind. Launch and scenario are each cut off after 60 s, then cleanup runs.

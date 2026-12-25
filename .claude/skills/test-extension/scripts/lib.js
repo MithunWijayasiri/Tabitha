@@ -63,13 +63,17 @@ export const savePng = (dir, name, base64) =>
 /** Local web pages: `url("Alpha")` is a page titled "Alpha". */
 export async function startServer() {
   const server = http.createServer((req, res) => {
-    const name = req.url.replace(/[^\w-]/g, "");
-    res.setHeader("content-type", "text/html");
+    const name = decodeURIComponent(req.url.slice(1)).replace(
+      /[&<]/g,
+      (char) => `&#${char.charCodeAt(0)};`,
+    );
+    res.setHeader("content-type", "text/html; charset=utf-8");
     res.end(`<!doctype html><title>${name}</title><h1>${name}</h1>`);
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
-    url: (name) => `http://127.0.0.1:${server.address().port}/${name}`,
+    url: (name) =>
+      `http://127.0.0.1:${server.address().port}/${encodeURIComponent(name)}`,
     close: () => {
       server.closeAllConnections();
       server.close();

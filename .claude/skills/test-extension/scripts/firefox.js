@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -39,7 +40,7 @@ const webdriverKey = (key) => {
   return key.toLowerCase();
 };
 
-export default async function launchFirefox(shots) {
+export default async function launchFirefox(shots, onClose) {
   // Owned here: Ctrl+C also kills geckodriver, which then cannot remove a profile of its own.
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "tabitha-firefox-"));
   // Headless keeps its own focus and input, apart from the desktop.
@@ -97,7 +98,7 @@ export default async function launchFirefox(shots) {
           expression,
         ),
       );
-      if (reply.error) throw new Error(reply.error);
+      if ("error" in reply) throw new Error(reply.error);
       return reply.value;
     },
     click: async (element) => {
@@ -195,6 +196,12 @@ export default async function launchFirefox(shots) {
     await cleanup("Firefox did not quit", () =>
       bounded("quit", QUIT_TIMEOUT_MS, driver?.quit()),
     );
+    // After a hung launch or quit it still runs, and would outlive geckodriver.
+    spawnSync("powershell", [
+      "-NoProfile",
+      "-Command",
+      `Get-CimInstance Win32_Process -Filter "Name='firefox.exe' AND CommandLine LIKE '%${path.basename(profile)}%'" | Invoke-CimMethod -MethodName Terminate`,
+    ]);
     await cleanup("profile was not deleted", () =>
       fs.rmSync(profile, {
         recursive: true,
@@ -204,79 +211,74 @@ export default async function launchFirefox(shots) {
       }),
     );
   };
+  onClose(close);
 
-  try {
-    driver = await new Builder()
-      .forBrowser("firefox")
-      .setFirefoxOptions(options)
-      // Browser UI access: the popup and context menu are not WebDriver windows.
-      .setFirefoxService(
-        new firefox.ServiceBuilder().addArguments("--allow-system-access"),
-      )
-      .build();
-    await driver
-      .manage()
-      .window()
-      .setRect({ x: 0, y: 0, width: 1300, height: 850 });
-    await driver.installAddon(path.join(ROOT, "dist", "firefox"), true);
+  driver = await new Builder()
+    .forBrowser("firefox")
+    .setFirefoxOptions(options)
+    // Browser UI access: the popup and context menu are not WebDriver windows.
+    .setFirefoxService(
+      new firefox.ServiceBuilder().addArguments("--allow-system-access"),
+    )
+    .build();
+  await driver
+    .manage()
+    .window()
+    .setRect({ x: 0, y: 0, width: 1300, height: 850 });
+  await driver.installAddon(path.join(ROOT, "dist", "firefox"), true);
 
-    return {
-      openTab: async (url) => {
-        await driver.switchTo().newWindow("tab");
-        const handle = await driver.getWindowHandle();
-        // WebDriver refuses to navigate to an extension page, the browser UI does not.
-        await ui(
-          `gBrowser.selectedBrowser.loadURI(Services.io.newURI(arguments[0]), {
-             triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
-           });`,
-          url.startsWith("http") ? url : BASE + url,
-        );
-        return loaded(handle);
-      },
-      tab: async (urlPart) => {
-        const handle = await until(async () => {
-          for (const candidate of await driver.getAllWindowHandles()) {
-            await driver.switchTo().window(candidate);
-            if ((await driver.getCurrentUrl()).includes(urlPart))
-              return candidate;
-          }
-        }, `tab ${urlPart}`);
-        return loaded(handle);
-      },
-      openPopup: async () => {
-        await ui(
-          `CustomizableUI.addWidgetToArea(arguments[0], 'nav-bar');
-           document.getElementById(arguments[0]).querySelector('.unified-extensions-item-action-button').click();`,
-          WIDGET_ID,
-        );
-        await until(
-          () => ui(`return ${POPUP}?.getBoundingClientRect().height > 200`),
-          "popup",
-        );
-        // Without this, keys reach the browser window and close the popup.
-        await ui(`${POPUP}.focus()`);
-        await until(
-          () =>
-            popup.evaluate(
-              "document.readyState === 'complete' && document.hasFocus()",
-            ),
-          "popup focus",
-        );
-        await sleep(500);
-        return popup;
-      },
-      press: (...keys) =>
-        keyboard((actions) => {
-          const codes = keys.map(webdriverKey);
-          for (const code of codes) actions.keyDown(code);
-          for (const code of codes.reverse()) actions.keyUp(code);
-          return actions;
-        }),
-      type: (text) => keyboard((actions) => actions.sendKeys(text)),
-      close,
-    };
-  } catch (error) {
-    await close();
-    throw error;
-  }
+  return {
+    openTab: async (url) => {
+      await driver.switchTo().newWindow("tab");
+      const handle = await driver.getWindowHandle();
+      // WebDriver refuses to navigate to an extension page, the browser UI does not.
+      await ui(
+        `gBrowser.selectedBrowser.loadURI(Services.io.newURI(arguments[0]), {
+           triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+         });`,
+        url.startsWith("http") ? url : BASE + url,
+      );
+      return loaded(handle);
+    },
+    tab: async (urlPart) => {
+      const handle = await until(async () => {
+        for (const candidate of await driver.getAllWindowHandles()) {
+          await driver.switchTo().window(candidate);
+          if ((await driver.getCurrentUrl()).includes(urlPart))
+            return candidate;
+        }
+      }, `tab ${urlPart}`);
+      return loaded(handle);
+    },
+    openPopup: async () => {
+      await ui(
+        `CustomizableUI.addWidgetToArea(arguments[0], 'nav-bar');
+         document.getElementById(arguments[0]).querySelector('.unified-extensions-item-action-button').click();`,
+        WIDGET_ID,
+      );
+      await until(
+        () => ui(`return ${POPUP}?.getBoundingClientRect().height > 200`),
+        "popup",
+      );
+      // Without this, keys reach the browser window and close the popup.
+      await ui(`${POPUP}.focus()`);
+      await until(
+        () =>
+          popup.evaluate(
+            "document.readyState === 'complete' && document.hasFocus()",
+          ),
+        "popup focus",
+      );
+      await sleep(500);
+      return popup;
+    },
+    press: (...keys) =>
+      keyboard((actions) => {
+        const codes = keys.map(webdriverKey);
+        for (const code of codes) actions.keyDown(code);
+        for (const code of codes.reverse()) actions.keyUp(code);
+        return actions;
+      }),
+    type: (text) => keyboard((actions) => actions.sendKeys(text)),
+  };
 }

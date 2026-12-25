@@ -120,7 +120,7 @@ async function connect(target) {
   return { send, evaluate };
 }
 
-export default async function launchChrome(shots) {
+export default async function launchChrome(shots, onClose) {
   const osInput = startOsInput();
   const dist = path.join(ROOT, "dist", "chrome");
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "tabitha-chrome-"));
@@ -158,164 +158,159 @@ export default async function launchChrome(shots) {
       }),
     );
   };
+  onClose(close);
 
-  try {
-    const portFile = path.join(profile, "DevToolsActivePort");
-    const port = await Promise.race([
-      until(
-        () => fs.readFileSync(portFile, "utf8").split("\n")[0],
-        "Chrome start",
-      ),
-      exited.then(() => {
-        throw new Error("Chrome exited during start");
-      }),
-    ]);
-    const targets = async () =>
-      (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-    const findTarget = (match, label) =>
-      until(async () => (await targets()).find(match), label);
+  const portFile = path.join(profile, "DevToolsActivePort");
+  const port = await Promise.race([
+    until(
+      () => fs.readFileSync(portFile, "utf8").split("\n")[0],
+      "Chrome start",
+    ),
+    exited.then(() => {
+      throw new Error("Chrome exited during start");
+    }),
+  ]);
+  const targets = async () =>
+    (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const findTarget = (match, label) =>
+    until(async () => (await targets()).find(match), label);
 
-    const worker = await connect(
-      await findTarget(
-        (t) =>
-          t.type === "service_worker" &&
-          t.url.endsWith("/src/background/background.js"),
-        "extension",
-      ),
-    );
-    // The worker is listed before its extension APIs exist.
-    const base = await until(
-      () => worker.evaluate("chrome.runtime.getURL('')"),
-      "extension APIs",
-    );
+  const worker = await connect(
+    await findTarget(
+      (t) =>
+        t.type === "service_worker" &&
+        t.url.endsWith("/src/background/background.js"),
+      "extension",
+    ),
+  );
+  // The worker is listed before its extension APIs exist.
+  const base = await until(
+    () => worker.evaluate("chrome.runtime.getURL('')"),
+    "extension APIs",
+  );
 
-    const view = ({ send, evaluate }, inFront) => {
-      let origin;
-      // inFront: the popup, which activating a tab would close, and the first tab before it has focus.
-      const show = async () => {
-        if (inFront) return;
-        await send("Page.bringToFront");
-        // A window opened later, e.g. by a restore, starts behind the first one.
-        await osInput("top");
-      };
-      // A mouse event carries screen and viewport coordinates, which gives the view's exact position.
-      const locate = async () => {
-        const at = await evaluate(`addEventListener('mousemove', (e) => {
-          window.__origin = { x: e.screenX - e.clientX, y: e.screenY - e.clientY };
-        }, { capture: true, once: true }),
-        { x: screenX + outerWidth / 2, y: screenY + outerHeight / 2 }`);
-        let step = 0;
-        return until(async () => {
-          await osInput(
-            `move ${Math.round(at.x) + (step++ % 5)} ${Math.round(at.y)}`,
-          );
-          await sleep(50);
-          return evaluate("window.__origin");
-        }, "view position");
-      };
-      const click = async (element, mouseButton) => {
-        await show();
-        const point = await until(
-          () => evaluate(centerOf(element)),
-          `visible: ${element}`,
-        );
-        origin ??= await locate();
-        await osInput(
-          `click ${Math.round(origin.x + point.x)} ${Math.round(origin.y + point.y)} ${mouseButton}`,
-        );
-        await sleep(300);
-      };
-      return {
-        evaluate,
-        click: (element) => click(element, LEFT),
-        contextMenu: async (element, item) => {
-          await click(element, RIGHT);
-          // Two items, so Chromium groups them under a submenu named after the extension.
-          await osInput(`menu ${base64("Tabitha")} ${base64(item)}`);
-          await sleep(500);
-        },
-        screenshot: async (name) => {
-          await show();
-          const { data } = await send("Page.captureScreenshot");
-          savePng(shots, name, data);
-        },
-      };
+  const view = ({ send, evaluate }, inFront) => {
+    let origin;
+    // inFront: the popup, which activating a tab would close, and the first tab before it has focus.
+    const show = async () => {
+      if (inFront) return;
+      await send("Page.bringToFront");
+      // A window opened later, e.g. by a restore, starts behind the first one.
+      await osInput("top");
     };
+    // A mouse event carries screen and viewport coordinates, which gives the view's exact position.
+    const locate = async () => {
+      const at = await evaluate(`addEventListener('mousemove', (e) => {
+        window.__origin = { x: e.screenX - e.clientX, y: e.screenY - e.clientY };
+      }, { capture: true, once: true }),
+      { x: screenX + outerWidth / 2, y: screenY + outerHeight / 2 }`);
+      let step = 0;
+      return until(async () => {
+        await osInput(
+          `move ${Math.round(at.x) + (step++ % 5)} ${Math.round(at.y)}`,
+        );
+        await sleep(50);
+        return evaluate("window.__origin");
+      }, "view position");
+    };
+    const click = async (element, mouseButton) => {
+      await show();
+      const point = await until(
+        () => evaluate(centerOf(element)),
+        `visible: ${element}`,
+      );
+      origin ??= await locate();
+      await osInput(
+        `click ${Math.round(origin.x + point.x)} ${Math.round(origin.y + point.y)} ${mouseButton}`,
+      );
+      await sleep(300);
+    };
+    return {
+      evaluate,
+      click: (element) => click(element, LEFT),
+      contextMenu: async (element, item) => {
+        await click(element, RIGHT);
+        // Two items, so Chromium groups them under a submenu named after the extension.
+        await osInput(`menu ${base64("Tabitha")} ${base64(item)}`);
+        await sleep(500);
+      },
+      screenshot: async (name) => {
+        await show();
+        const { data } = await send("Page.captureScreenshot");
+        savePng(shots, name, data);
+      },
+    };
+  };
 
-    const loaded = async (tab) => {
+  const loaded = async (tab) => {
+    await until(
+      () =>
+        tab.evaluate(
+          `location.href !== 'about:blank' && document.readyState === 'complete'`,
+        ),
+      "tab load",
+    );
+    await sleep(500);
+    return tab;
+  };
+
+  const first = await connect(
+    await findTarget(
+      (t) => t.type === "page" && t.url === "about:blank",
+      "first tab",
+    ),
+  );
+  await osInput(`attach ${chrome.pid}`);
+  // A real click gives the window the OS focus that key presses and openPopup() need.
+  await view(first, true).click("document.documentElement");
+
+  return {
+    openTab: async (url) => {
+      const before = new Set((await targets()).map((t) => t.id));
+      // Unlike a tab opened over CDP, this one gets keyboard focus, not the address bar.
+      const address = url.startsWith("http") ? url : base + url;
+      await worker.evaluate(
+        `chrome.tabs.create({ url: ${JSON.stringify(address)} }).then(() => true)`,
+      );
+      const target = await findTarget(
+        (t) => t.type === "page" && !before.has(t.id),
+        `open ${url}`,
+      );
+      return loaded(view(await connect(target), false));
+    },
+    tab: async (urlPart) => {
+      const target = await findTarget(
+        (t) => t.type === "page" && t.url.includes(urlPart),
+        `tab ${urlPart}`,
+      );
+      return loaded(view(await connect(target), false));
+    },
+    openPopup: async () => {
+      // It opens on the focused window, which must not be behind another.
+      await osInput("top");
+      await worker.evaluate("chrome.action.openPopup()");
+      const target = await findTarget(
+        (t) => t.url === `${base}src/popup/index.html`,
+        "popup",
+      );
+      const popup = view(await connect(target), true);
       await until(
         () =>
-          tab.evaluate(
-            `location.href !== 'about:blank' && document.readyState === 'complete'`,
+          popup.evaluate(
+            "document.readyState === 'complete' && document.hasFocus()",
           ),
-        "tab load",
+        "popup focus",
       );
       await sleep(500);
-      return tab;
-    };
-
-    const first = await connect(
-      await findTarget(
-        (t) => t.type === "page" && t.url === "about:blank",
-        "first tab",
-      ),
-    );
-    await osInput(`attach ${chrome.pid}`);
-    // A real click gives the window the OS focus that key presses and openPopup() need.
-    await view(first, true).click("document.documentElement");
-
-    return {
-      openTab: async (url) => {
-        const before = new Set((await targets()).map((t) => t.id));
-        // Unlike a tab opened over CDP, this one gets keyboard focus, not the address bar.
-        const address = url.startsWith("http") ? url : base + url;
-        await worker.evaluate(
-          `chrome.tabs.create({ url: ${JSON.stringify(address)} }).then(() => true)`,
-        );
-        const target = await findTarget(
-          (t) => t.type === "page" && !before.has(t.id),
-          `open ${url}`,
-        );
-        return loaded(view(await connect(target), false));
-      },
-      tab: async (urlPart) => {
-        const target = await findTarget(
-          (t) => t.type === "page" && t.url.includes(urlPart),
-          `tab ${urlPart}`,
-        );
-        return loaded(view(await connect(target), false));
-      },
-      openPopup: async () => {
-        // It opens on the focused window, which must not be behind another.
-        await osInput("top");
-        await worker.evaluate("chrome.action.openPopup()");
-        const target = await findTarget(
-          (t) => t.url === `${base}src/popup/index.html`,
-          "popup",
-        );
-        const popup = view(await connect(target), true);
-        await until(
-          () =>
-            popup.evaluate(
-              "document.readyState === 'complete' && document.hasFocus()",
-            ),
-          "popup focus",
-        );
-        await sleep(500);
-        return popup;
-      },
-      press: async (...keys) => {
-        await osInput(`keys ${keys.map(virtualKey)}`);
-        await sleep(300);
-      },
-      type: async (text) => {
-        await osInput(`type ${base64(text)}`);
-        await sleep(300);
-      },
-      close,
-    };
-  } catch (error) {
-    await close();
-    throw error;
-  }
+      return popup;
+    },
+    press: async (...keys) => {
+      await osInput(`keys ${keys.map(virtualKey)}`);
+      await sleep(300);
+    },
+    type: async (text) => {
+      await osInput(`type ${base64(text)}`);
+      await sleep(300);
+    },
+  };
 }
