@@ -1,0 +1,36 @@
+---
+import { repo } from "@/data/product";
+---
+
+<footer>
+  <p>Go on, close this tab.</p>
+  <nav aria-label="Project">
+    <a href={repo}>Source code</a>
+    <a href={`${repo}/issues`}>Report a problem</a>
+    <a href={`${repo}/blob/main/LICENSE`}>MIT license</a>
+  </nav>
+</footer>
+
+<style>
+  footer {
+    --focus: var(--marigold);
+    padding: clamp(4rem, 9vw, 7rem) var(--gutter);
+    color: var(--cream);
+    text-align: center;
+  }
+
+  p {
+    font-family: var(--script);
+    font-size: clamp(3rem, 8vw, 6.5rem);
+    line-height: 1.05;
+    rotate: -3deg;
+  }
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 2rem;
+    margin-top: 3rem;
+  }
+</style>

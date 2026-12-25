@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="./assets/github-banner.png" alt="Tabitha banner" width="1024">
+  <img src="./assets/github-banner.png" alt="Tabitha banner" width="840">
 </p>
 
 ## What it does

@@ -1,0 +1,632 @@
+---
+// The extension's popup, rebuilt from src/core/components/popup with its own
+// icons, fonts and colour tokens. Its rows are rendered by popup-view.ts.
+import { openWindows } from "@/data/sessions";
+import { firstView, icon, renderList, renderPane, summary } from "@/scripts/popup-view";
+
+const files = import.meta.glob<string>(
+  "../../../public/icons/{close,collapse,delete,expand,moon,open,rename,search,sun,tab,tag,window}.svg",
+  { query: "?raw", import: "default", eager: true },
+);
+
+const symbols = Object.entries(files)
+  .map(([path, svg]) => {
+    const name = path.split("/").pop()!.replace(".svg", "");
+
+    return svg
+      .replace(/<svg[^>]*>/, `<symbol id="icon-${name}" viewBox="0 0 24 24">`)
+      .replace("</svg>", "</symbol>");
+  })
+  .join("");
+
+const view = firstView({ id: "current", title: "Current session", windows: openWindows });
+---
+
+<svg class="hidden" set:html={symbols} />
+
+<div class="popup" data-popup data-theme="light" role="group" aria-label="Tabitha popup, with example sessions">
+  <div class="head">
+    <strong>Tabitha</strong>
+    <span class="label" data-summary set:html={summary(view)} />
+    <label class="search">
+      <Fragment set:html={icon("search")} />
+      <input data-search type="text" placeholder="Search" aria-label="Search sessions and tabs" autocomplete="off" spellcheck="false" />
+      <kbd>F</kbd>
+    </label>
+    <button type="button" class="tool" data-theme aria-label="Switch between light and dark">
+      <Fragment set:html={icon("moon") + icon("sun")} />
+    </button>
+  </div>
+
+  <div class="body">
+    <div class="list" data-list set:html={renderList(view)} />
+    <div class="pane" data-pane set:html={renderPane(view)} />
+  </div>
+
+  <div class="foot">
+    <kbd>Ctrl</kbd><kbd>K</kbd><span class="label">Command palette</span>
+    <p data-toast role="status"></p>
+  </div>
+
+  <div class="palette" data-palette hidden>
+    <div>
+      <input type="text" placeholder="Type a command" aria-label="Command" autocomplete="off" spellcheck="false" />
+      <ul></ul>
+    </div>
+  </div>
+</div>
+
+<script>
+  import "@/scripts/popup";
+</script>
+
+<style is:global>
+  .popup {
+    --page: 46 45% 89%;
+    --panel: 43 69% 95%;
+    --panel-alt: 46 45% 89%;
+    --line: 44 29% 77%;
+    --keyline: 162 24% 8%;
+    --text: 162 24% 8%;
+    --muted: 159 10% 32%;
+    --faint: 154 6% 40%;
+    --accent: 171 74% 21%;
+    --accent-soft: 147 21% 90%;
+    --accent-content: 43 69% 95%;
+    --field: 0 0% 100%;
+    --focus: hsl(var(--accent));
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 35rem;
+    overflow: hidden;
+    border: 1px solid hsl(var(--keyline));
+    border-radius: 12px;
+    background: hsl(var(--panel));
+    color: hsl(var(--text));
+    font: 400 0.875rem/1.4 "Inter Variable", sans-serif;
+    transition: background-color 0.25s, color 0.25s;
+  }
+
+  .popup[data-theme="dark"] {
+    --panel: 240 4% 9%;
+    --panel-alt: 240 5% 13%;
+    --line: 240 4% 20%;
+    --keyline: 240 4% 30%;
+    --text: 0 0% 94%;
+    --muted: 240 3% 69%;
+    --faint: 240 3% 58%;
+    --accent: 168 53% 50%;
+    --accent-soft: 168 28% 17%;
+    --accent-content: 240 6% 6%;
+    --field: 240 6% 7%;
+  }
+
+  .popup svg {
+    width: 1em;
+    height: 1em;
+    flex: none;
+  }
+
+  .popup input {
+    width: 100%;
+    min-width: 0;
+    outline: 0;
+  }
+
+  .popup input::placeholder {
+    color: hsl(var(--faint));
+  }
+
+  .popup mark {
+    padding-inline: 2px;
+    border-radius: 2px;
+    background: hsl(var(--accent));
+    color: hsl(var(--accent-content));
+  }
+
+  .popup kbd {
+    padding: 4px 6px;
+    border: 1px solid hsl(var(--line));
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: hsl(var(--field));
+    color: hsl(var(--muted));
+    font: 400 10px/1 var(--mono);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .popup .label,
+  .popup .window {
+    color: hsl(var(--faint));
+    font: 400 10px/1 var(--mono);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .popup .head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 1rem;
+    border-bottom: 1.5px solid hsl(var(--keyline));
+  }
+
+  .popup .head strong {
+    font: 600 22px/1 "Oswald Variable", sans-serif;
+  }
+
+  .popup .search {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 11.5rem;
+    margin-left: auto;
+    padding: 0.3rem 0.5rem;
+    border: 1px solid hsl(var(--line));
+    border-radius: 4px;
+    background: hsl(var(--field));
+    color: hsl(var(--faint));
+  }
+
+  .popup .search:focus-within {
+    border-color: hsl(var(--accent));
+  }
+
+  .popup .search input {
+    color: hsl(var(--text));
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  .popup .search kbd {
+    padding: 2px 4px;
+    border-width: 1px;
+    font-size: 9px;
+  }
+
+  .popup .tool {
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 4px;
+    color: hsl(var(--muted));
+    font-size: 1.125rem;
+  }
+
+  .popup .tool:hover {
+    background: hsl(var(--panel-alt));
+    color: hsl(var(--text));
+  }
+
+  .popup[data-theme="light"] .tool svg:last-child,
+  .popup[data-theme="dark"] .tool svg:first-child {
+    display: none;
+  }
+
+  .popup .body {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 19rem minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .popup .list {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-right: 1px solid hsl(var(--line));
+  }
+
+  .popup .list ul {
+    flex: 1;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--line)) transparent;
+  }
+
+  .popup .row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding-right: 0.75rem;
+    border-top: 1px solid hsl(var(--line));
+  }
+
+  .popup .row.now {
+    --band: hsl(var(--accent));
+    border-top: 0;
+  }
+
+  .popup .row::before {
+    content: "";
+    align-self: stretch;
+    width: 5px;
+    border-radius: 0 3px 3px 0;
+    background: var(--band);
+  }
+
+  .popup .row:hover {
+    background: hsl(var(--panel-alt));
+  }
+
+  .popup .row[data-selected] {
+    background: hsl(var(--accent-soft));
+  }
+
+  .popup .row.added {
+    animation: added 0.45s ease-out;
+  }
+
+  @keyframes added {
+    from {
+      height: 0;
+      opacity: 0;
+      background: hsl(var(--accent));
+    }
+    60% {
+      height: 5rem;
+    }
+  }
+
+  .popup .pick {
+    flex: 1;
+    min-width: 0;
+    padding-block: 0.625rem;
+    text-align: left;
+  }
+
+  .popup .pick:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .popup .pick strong {
+    display: block;
+    overflow: hidden;
+    font: 600 15px/1.25 "Oswald Variable", sans-serif;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .popup .row.now strong {
+    font-weight: 500;
+  }
+
+  .popup .facts {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.375rem;
+    color: hsl(var(--faint));
+    font: 400 10px/1 var(--mono);
+    white-space: nowrap;
+  }
+
+  .popup .sep {
+    opacity: 0.5;
+  }
+
+  .popup .facts b {
+    color: hsl(var(--accent));
+    font-weight: 600;
+  }
+
+  .popup .facts em {
+    padding: 2px 4px;
+    border-radius: 2px;
+    font-style: normal;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .popup .chips {
+    display: flex;
+    gap: 4px;
+    height: 1rem;
+    margin-top: 0.375rem;
+    overflow: hidden;
+  }
+
+  .popup .chips span {
+    flex: none;
+    padding: 2px 6px;
+    border: 1px solid hsl(var(--line));
+    border-radius: 2px;
+    color: hsl(var(--muted));
+    font: 400 10px/1 var(--mono);
+  }
+
+  .popup .chips b {
+    color: hsl(var(--text));
+    font-weight: 600;
+  }
+
+  .popup .save {
+    padding: 0.35rem 0.625rem;
+    border-radius: 4px;
+    background: hsl(var(--accent));
+    color: hsl(var(--accent-content));
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .popup .save:disabled {
+    background: hsl(var(--line));
+    color: hsl(var(--muted));
+    cursor: not-allowed;
+  }
+
+  .popup .hover {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid hsl(var(--line));
+    border-radius: 4px;
+    background: inherit;
+    color: hsl(var(--muted));
+    font-size: 1rem;
+    opacity: 0;
+  }
+
+  .popup .row:hover .hover,
+  .popup .row:focus-within .hover {
+    opacity: 1;
+  }
+
+  .popup .hover button {
+    display: block;
+  }
+
+  .popup .hover button:hover,
+  .popup .window button:hover {
+    color: hsl(var(--accent));
+  }
+
+  .popup .row form {
+    flex: 1;
+    padding-block: 1.15rem;
+  }
+
+  .popup .row form input {
+    padding: 0.35rem 0.5rem;
+    border: 1px solid hsl(var(--accent));
+    border-radius: 4px;
+    background: hsl(var(--field));
+    font: 600 15px/1.25 "Oswald Variable", sans-serif;
+  }
+
+  .popup .pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: hsl(var(--panel-alt));
+  }
+
+  .popup .title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+    padding: 0.625rem 1.25rem;
+    border-bottom: 1px solid hsl(var(--line));
+  }
+
+  .popup .title strong {
+    font: 600 19px/1.25 "Oswald Variable", sans-serif;
+  }
+
+  .popup .title .facts {
+    margin: 0;
+  }
+
+  .popup .windows {
+    flex: 1;
+    padding: 0 1rem 1rem;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--line)) transparent;
+  }
+
+  .popup .windows:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .popup .window {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.875rem 0.375rem 0.25rem;
+  }
+
+  .popup .window > svg {
+    font-size: 0.875rem;
+  }
+
+  .popup .window i {
+    flex: 1;
+    height: 1px;
+    background: hsl(var(--line));
+  }
+
+  .popup .window button {
+    color: hsl(var(--muted));
+    font-size: 1rem;
+  }
+
+  .popup .tab {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.25rem 0.375rem;
+    border-radius: 2px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .popup .tab:hover {
+    background: hsl(var(--line) / 0.4);
+  }
+
+  .popup .tab i {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 3px;
+    color: #fff;
+    font: 700 9px/1 "Inter Variable", sans-serif;
+  }
+
+  .popup .tab span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .popup .tab small {
+    color: hsl(var(--faint));
+    font: 400 10px/1 var(--mono);
+  }
+
+  .popup .tab button {
+    color: hsl(var(--muted));
+    font-size: 1rem;
+    opacity: 0;
+  }
+
+  .popup .tab:hover button,
+  .popup .tab button:focus-visible {
+    opacity: 1;
+  }
+
+  .popup .empty {
+    padding: 1.5rem 1rem;
+    color: hsl(var(--muted));
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  .popup .foot {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.4rem;
+    padding: 0.375rem 1rem;
+    border-top: 1px solid hsl(var(--line));
+  }
+
+  .popup .foot p {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .popup .foot p:not(:empty)::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: hsl(var(--accent));
+  }
+
+  .popup .foot button {
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    background: hsl(var(--accent-soft));
+    color: hsl(var(--accent));
+    font-size: 11px;
+  }
+
+  .popup .palette:not([hidden]) {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: start center;
+    padding: 4.5rem 1rem 0;
+    background: rgb(0 0 0 / 0.55);
+  }
+
+  .popup .palette > div {
+    width: min(26rem, 100%);
+    padding: 1rem;
+    border: 1px solid hsl(var(--keyline));
+    border-radius: 8px;
+    background: hsl(var(--panel));
+  }
+
+  .popup .palette input {
+    padding: 0 0.25rem 0.5rem;
+    border-bottom: 1.5px solid hsl(var(--accent));
+    font-weight: 500;
+  }
+
+  .popup .palette ul {
+    margin-top: 0.5rem;
+  }
+
+  .popup .palette button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0.4rem 0.5rem;
+    border-radius: 4px;
+    text-align: left;
+  }
+
+  .popup .palette button:hover,
+  .popup .palette button:focus-visible,
+  .popup .palette input:focus + ul li:first-child button {
+    background: hsl(var(--accent-soft));
+  }
+
+  @media (max-width: 52rem) {
+    .popup {
+      height: auto;
+    }
+
+    .popup .body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .popup .list {
+      border: 0;
+    }
+
+    .popup .list ul {
+      max-height: 15rem;
+    }
+
+    .popup .pane {
+      height: 19rem;
+      border-top: 1.5px solid hsl(var(--keyline));
+    }
+  }
+
+  @media (max-width: 32rem) {
+    .popup .head .label,
+    .popup .search kbd,
+    .popup .foot .label,
+    .popup .foot kbd {
+      display: none;
+    }
+  }
+</style>

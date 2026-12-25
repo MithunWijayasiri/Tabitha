@@ -1,0 +1,213 @@
+---
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/starwind/accordion";
+import { repo } from "@/data/product";
+import Headline from "./Headline.astro";
+import Plate from "./Plate.astro";
+
+const signs = ["account", "sync server", "analytics"];
+---
+
+<Plate id="privacy" tone="ink">
+  <div class="wrap">
+    <div class="claim">
+      <div>
+        <Headline script="Strictly private:">nothing leaves home</Headline>
+        <p class="lede">
+          Sessions sit in your browser's own database, on your computer. The
+          only way out is a backup file you export yourself, which you can
+          import into any other browser running Tabitha.
+        </p>
+      </div>
+
+      <ul class="signs" data-signs>
+        {
+          signs.map((what) => (
+            <li>
+              <div class="sign">
+                <span>No</span>
+                <strong>{what}</strong>
+              </div>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+
+    <Accordion>
+      <AccordionItem value="permissions">
+        <AccordionTrigger>Which permissions does it ask for?</AccordionTrigger>
+        <AccordionContent>
+          <div class="answer">
+            <p>
+              <code>tabs</code> to read what's open, <code>storage</code> and
+              <code>unlimitedStorage</code> to keep it, <code>alarms</code> for
+              autosave, and <code>contextMenus</code> for the right-click items.
+            </p>
+            <p>
+              Chrome, Edge and Opera add <code>favicon</code> and
+              <code>system.display</code>, which puts windows back where they fit
+              your screen. Firefox adds <code>cookies</code>.
+            </p>
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+      <AccordionItem value="alpha">
+        <AccordionTrigger>Is it safe to rely on yet?</AccordionTrigger>
+        <AccordionContent>
+          <div class="answer">
+            <p>
+              It's an alpha, and the session database may still change between
+              versions. Export your sessions from Settings, under Backup, before
+              you update.
+            </p>
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+      <AccordionItem value="source">
+        <AccordionTrigger>Can I check all this?</AccordionTrigger>
+        <AccordionContent>
+          <div class="answer">
+            <p>
+              Yes. It's MIT licensed and <a href={repo}>every line is on GitHub</a>.
+            </p>
+          </div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
+  </div>
+</Plate>
+
+<script>
+  import { still } from "@/scripts/motion";
+
+  // Each sign is a pendulum: brushing past it adds speed, gravity brings it back.
+  if (!still)
+    for (const sign of document.querySelectorAll<HTMLElement>("[data-signs] .sign")) {
+      let angle = 0;
+      let speed = 0;
+      let running = false;
+
+      const swing = () => {
+        speed = (speed - angle * 0.012) * 0.985;
+        angle += speed;
+        running = Math.abs(angle) + Math.abs(speed) > 0.05;
+        sign.style.rotate = running ? `${angle}deg` : "";
+
+        if (running) requestAnimationFrame(swing);
+      };
+
+      const push = (force: number) => {
+        speed = Math.max(-2.6, Math.min(2.6, speed + force));
+
+        if (!running) requestAnimationFrame(swing);
+      };
+
+      // Below the nail, moving right turns the sign anticlockwise.
+      sign.addEventListener("pointermove", (ev) => push(ev.movementX * -0.05));
+      sign.addEventListener("click", () => push(2));
+
+      new IntersectionObserver(([entry]) => {
+        if (entry!.isIntersecting) push(1.4 + Math.random());
+      }, { threshold: 0.6 }).observe(sign);
+    }
+</script>
+
+<style>
+  .claim {
+    --letters: var(--marigold);
+    --drop: var(--tomato);
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 3rem clamp(2rem, 5vw, 4rem);
+    align-items: center;
+    margin-bottom: clamp(3rem, 6vw, 5rem);
+  }
+
+  .lede {
+    margin-top: 2.5rem;
+  }
+
+  .signs {
+    display: flex;
+    justify-content: center;
+    gap: clamp(0.75rem, 2vw, 1.75rem);
+  }
+
+  .signs li {
+    flex: 1 1 0;
+    max-width: 11rem;
+  }
+
+  .signs li:nth-child(2) {
+    margin-top: 3.5rem;
+  }
+
+  .sign {
+    position: relative;
+    margin-top: 4.5rem;
+    padding: 1rem 0.5rem 1.125rem;
+    border: 4px solid var(--cream);
+    border-radius: 12px;
+    background: var(--tomato);
+    box-shadow: inset 0 0 0 2.5px var(--ink);
+    text-align: center;
+    transform-origin: 50% -4.25rem;
+    user-select: none;
+  }
+
+  .signs li:nth-child(2) .sign {
+    background: var(--marigold);
+    color: var(--ink);
+  }
+
+  .signs li:nth-child(3) .sign {
+    background: var(--steel);
+  }
+
+  /* The cord, from both corners up to one nail. */
+  .sign::before {
+    content: "";
+    position: absolute;
+    left: 14%;
+    right: 14%;
+    bottom: 100%;
+    height: 4.25rem;
+    background:
+      radial-gradient(circle at 50% 5px, #d8ccb4 4px, transparent 4.6px),
+      linear-gradient(to top left, transparent calc(50% - 1.2px), #b9a98c 50%, transparent calc(50% + 1.2px)) left / 50% 100% no-repeat,
+      linear-gradient(to top right, transparent calc(50% - 1.2px), #b9a98c 50%, transparent calc(50% + 1.2px)) right / 50% 100% no-repeat;
+  }
+
+  .sign span {
+    display: block;
+    font: 900 clamp(3.5rem, 6vw, 5.25rem)/0.8 var(--sign);
+    text-transform: uppercase;
+  }
+
+  .sign strong {
+    display: block;
+    margin-top: 0.625rem;
+    font: 800 clamp(1.25rem, 2vw, 1.75rem)/1 var(--sign);
+    text-transform: uppercase;
+  }
+
+  .answer {
+    max-width: 66ch;
+    padding-bottom: 0.75rem;
+  }
+
+  .answer p + p {
+    margin-top: 0.75rem;
+  }
+
+  @media (max-width: 60rem) {
+    .claim {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

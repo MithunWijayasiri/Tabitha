@@ -1,0 +1,179 @@
+---
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends HTMLAttributes<"section"> {
+  tone: "marigold" | "sky" | "tomato" | "ink";
+  /** Centre of a sunburst behind the content, as [left, top]. */
+  rays?: [left: string, top: string];
+}
+
+const { tone, rays, class: className, ...rest } = Astro.props;
+---
+
+<section class:list={["plate", className]} data-tone={tone} {...rest}>
+  {["tl", "tr", "bl", "br"].map((corner) => <i class:list={["screw", corner]} />)}
+  {
+    rays && (
+      <div class="rays" aria-hidden="true">
+        <i style={{ left: rays[0], top: rays[1] }} />
+      </div>
+    )
+  }
+  <slot />
+</section>
+
+<style>
+  .plate {
+    --enamel: var(--marigold);
+    --lit: var(--marigold-lit);
+    position: relative;
+    isolation: isolate;
+    margin: var(--wall);
+    border: clamp(5px, 0.6vw, 9px) solid var(--cream);
+    border-radius: clamp(20px, 2.4vw, 34px);
+    /* Fine speckle, so the flat colour reads as fired enamel. */
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.2 -.07'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E"),
+      var(--enamel);
+    color: var(--ink);
+  }
+
+  .plate[data-tone="sky"] {
+    --enamel: var(--sky);
+    --lit: #a9d6e8;
+  }
+
+  .plate[data-tone="tomato"] {
+    --enamel: #ad2e1b;
+    --lit: var(--tomato);
+    --focus: var(--cream);
+    color: var(--cream);
+  }
+
+  .plate[data-tone="ink"] {
+    --enamel: #211915;
+    --focus: var(--marigold);
+    color: var(--cream);
+  }
+
+  /* The black line between the border and the enamel. */
+  .plate::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: 2;
+    border: clamp(3px, 0.3vw, 4px) solid var(--ink);
+    border-radius: clamp(15px, 1.9vw, 26px);
+    pointer-events: none;
+  }
+
+  /* A band of glare that crosses the enamel as the plate scrolls past. */
+  .plate::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: linear-gradient(
+        108deg,
+        transparent 42%,
+        rgb(255 255 255 / 0.2) 46%,
+        rgb(255 255 255 / 0.2) 51%,
+        transparent 51.4%,
+        transparent 53%,
+        rgb(255 255 255 / 0.14) 53.4%,
+        transparent 56%
+      )
+      130% 0 / 300% 100% no-repeat;
+    pointer-events: none;
+  }
+
+  .plate[data-tone="ink"]::after {
+    opacity: 0.35;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .plate::after {
+        /* Through a variable, or the minifier folds it into the shorthand, which browsers reject. */
+        --timeline: view();
+        animation: glare linear both;
+        animation-timeline: var(--timeline);
+      }
+    }
+  }
+
+  @keyframes glare {
+    from {
+      background-position-x: 100%;
+    }
+    to {
+      background-position-x: 0;
+    }
+  }
+
+  .screw {
+    --at: clamp(12px, 1.5vw, 22px);
+    position: absolute;
+    z-index: 2;
+    width: 15px;
+    height: 15px;
+    border: 2px solid var(--ink);
+    border-radius: 50%;
+    background:
+      linear-gradient(
+        transparent 42%,
+        var(--ink) 42% 58%,
+        transparent 58%
+      ),
+      #cfc3ac;
+  }
+
+  .tl {
+    top: var(--at);
+    left: var(--at);
+    rotate: 35deg;
+  }
+
+  .tr {
+    top: var(--at);
+    right: var(--at);
+    rotate: -20deg;
+  }
+
+  .bl {
+    bottom: var(--at);
+    left: var(--at);
+    rotate: 80deg;
+  }
+
+  .br {
+    right: var(--at);
+    bottom: var(--at);
+    rotate: 10deg;
+  }
+
+  .rays {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    border-radius: inherit;
+  }
+
+  .rays i {
+    position: absolute;
+    width: 220vmax;
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    background: repeating-conic-gradient(var(--lit) 0 7.5deg, transparent 7.5deg 15deg);
+    animation: turn 160s linear infinite;
+    animation-play-state: var(--turning, paused);
+  }
+
+  @keyframes turn {
+    to {
+      rotate: 1turn;
+    }
+  }
+</style>

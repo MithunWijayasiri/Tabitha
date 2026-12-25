@@ -1,0 +1,63 @@
+---
+interface Props {
+  /** The sign-painter line on top. */
+  script: string;
+}
+
+const { script } = Astro.props;
+---
+
+<h2>
+  <span class="script">{script}</span>
+  <span class="block"><slot /></span>
+</h2>
+
+<style>
+  h2 {
+    rotate: -3deg;
+  }
+
+  .script {
+    display: block;
+    font-family: var(--script);
+    font-size: clamp(2.375rem, 5.4vw, 5rem);
+    font-weight: 400;
+    line-height: 1;
+    text-transform: none;
+  }
+
+  /* Block letters with a drop side, like the wordmark. */
+  .block {
+    display: block;
+    margin-top: 0.06em;
+    color: var(--letters, var(--cream));
+    font-size: clamp(4.25rem, 12.5vw, 11.5rem);
+    line-height: 0.82;
+    letter-spacing: 0.005em;
+    text-shadow:
+      -2px -2px 0 var(--side),
+      2px -2px 0 var(--side),
+      -2px 2px 0 var(--side),
+      2px 2px 0 var(--side),
+      3px 3px 0 var(--side),
+      4px 4px 0 var(--side),
+      5px 5px 0 var(--side),
+      6px 6px 0 var(--side),
+      7px 7px 0 var(--side),
+      8px 8px 0 var(--side);
+    --side: var(--drop, var(--ink));
+  }
+
+  @media (max-width: 40rem) {
+    .block {
+      text-shadow:
+        -1px -1px 0 var(--side),
+        1px -1px 0 var(--side),
+        -1px 1px 0 var(--side),
+        2px 2px 0 var(--side),
+        3px 3px 0 var(--side),
+        4px 4px 0 var(--side),
+        5px 5px 0 var(--side);
+    }
+  }
+</style>
