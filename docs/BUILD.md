@@ -17,6 +17,7 @@ Two outputs into `dist/chrome/` (Chromium) or `dist/firefox/` (Firefox), run in 
 - Prod manifest write uses flag `'wx'` → fails if `<outDir>/manifest.json` exists. Every script prefixes its target clean (`clean:chrome` / `clean:ff`). Dev overwrites.
 - Background stays IIFE — MV3 service worker output is bundled flat, not ESM-chunked.
 - `minify: 'terser'` in both configs. Vite 8's default oxc minifier DCEs svelte's lazy `init_operations` → black popup, `TypeError: Cannot read properties of undefined (reading 'call')`. Upstream unfixed; never revert to `'oxc'`.
+- `compilerOptions.compatibility.componentApi: 4` in `svelte.config.js` — without it `new App({ target })` bypasses `mount()`, so `init_operations` never runs → same black popup. Never remove while anything mounts with `new`.
 
 ## Build-time constants
 

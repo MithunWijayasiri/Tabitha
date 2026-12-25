@@ -35,4 +35,3 @@ vite.config.ts.timestamp-*
 
 # Local notes, not committed
 docs/ROADMAP.md
-docs/troubleshooting-black-popup.md
