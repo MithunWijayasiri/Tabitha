@@ -389,8 +389,9 @@ export const test = base.extend<{ app: App }>({
       driver = await launch(downloadDir);
       await use(new App(driver, server, downloadDir));
     } finally {
-      await driver?.quit();
+      // First: it cannot fail, quit() can.
       server.close();
+      await driver?.quit();
     }
   },
 });
