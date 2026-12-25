@@ -17,7 +17,7 @@ typography:
 
 ## Idea
 
-1950s printed advertising: enamel shop signs, posters, magazine coupons. Source of truth for mood: `assets/github-banner.png`.
+1950s printed advertising: enamel shop signs, posters, magazine coupons. README banner (`assets/github-banner.png`) uses the same look: 1680x760 PNG shown at 840 wide (GitHub README column), transparent outside the frame → must work on light and dark GitHub.
 
 - Old outside, modern inside: page = advertisement, popup demo = real current extension UI. Never make the popup look old.
 - "Retro" means print and signage. Nothing from old computers: no OS windows, pixel fonts, bevels, title bars.
@@ -25,7 +25,7 @@ typography:
 
 ## Plates
 
-Page = stack of `Plate.astro` signs on an ink wall. Frame, same as the banner: cream border, ink keyline, rounded corners, four screws, faint speckle, glare band tied to scroll.
+Page = stack of `Plate.astro` signs on an ink wall. Frame: cream border, ink keyline, rounded corners, four screws, faint speckle, glare band tied to scroll.
 
 | Plate | Ground | Main piece |
 | --- | --- | --- |
@@ -42,13 +42,13 @@ Neighbouring plates never share a ground.
 
 - `Headline.astro` for every section title: script line on top, block letters with an ink drop side below, tilted -3deg. Block line stays under about four words.
 - `--letters` sets block colour, `--drop` the side colour.
-- Wordmark = `Wordmark.astro`, vector traced from the banner. Never retype it in a font.
+- Wordmark = `Wordmark.astro`, vector traced from the original green banner. Never retype it in a font.
 - Sentences use the body font, never script or caps.
 - Inter and Oswald only inside the popup demo.
 
 ## Art
 
-`src/assets/` comes from `assets/github-banner.png`: mascot cut out of the ground, medallions cropped. Teal parts recoloured to blue. Mascot is stacked twice in the hero; the top copy is clipped to the front folder so tabs drop in behind it → replacing the image requires new `clip-path` points.
+`src/assets/` comes from the original green banner (`git show 8de49f8:assets/github-banner.png`): mascot cut out of the ground, medallions cropped. Teal parts recoloured to blue. Mascot is stacked twice in the hero; the top copy is clipped to the front folder so tabs drop in behind it → replacing the image requires new `clip-path` points.
 
 Keylines 3-4px ink. Shadows hard, no blur. Exception: glow on lit bulbs.
 
