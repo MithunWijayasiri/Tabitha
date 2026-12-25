@@ -166,6 +166,11 @@ test("search filters sessions by tab title", async ({
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText("1 window · 1 tab");
 
+  // Only the address has the slash.
+  await search.fill("/alpha");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("1 window · 1 tab");
+
   await search.fill("nothing like this");
 
   await expect(rows).toHaveCount(0);

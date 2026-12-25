@@ -124,6 +124,10 @@ test("search filters sessions by tab title", async ({ app }) => {
 
   await app.click(By.css('button[aria-label="Clear search"]'));
   await expect.poll(() => app.sessionTitles()).toEqual(["Second", "First"]);
+
+  // Only the address has the slash.
+  await search.sendKeys("/Beta");
+  await expect.poll(() => app.sessionTitles()).toEqual(["Second"]);
 });
 
 test("Ctrl+K runs a command from the palette", async ({ app }) => {
