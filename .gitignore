@@ -11,6 +11,7 @@ dist
 dist-ssr
 .astro
 coverage
+test-results
 *.local
 .env
 .env.*
