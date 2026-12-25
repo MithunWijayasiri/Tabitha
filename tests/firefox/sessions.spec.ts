@@ -1,0 +1,188 @@
+import { By, Key } from "selenium-webdriver";
+import {
+  currentSessionCard,
+  dialogButton,
+  expect,
+  FULL_VIEW,
+  saveButton,
+  searchInput,
+  sessionRow,
+  test,
+} from "./fixtures";
+
+const TAB_LINKS = 'li a[target="_blank"]';
+
+test("current session lists the open tabs and Save records them", async ({
+  app,
+}) => {
+  await app.openPages("Alpha", "Beta");
+  await app.driver.switchTo().newWindow("window");
+  await app.openPages("Gamma");
+  await app.openExtension(FULL_VIEW);
+
+  const card = await app.find(currentSessionCard);
+
+  await expect.poll(() => card.getText()).toMatch(/2 windows\s*·\s*3 tabs/i);
+  await expect
+    .poll(async () => (await app.texts(TAB_LINKS)).sort())
+    .toEqual(["Alpha", "Beta", "Gamma"]);
+  expect(await app.sessionTitles()).toEqual([]);
+
+  await app.click(saveButton);
+
+  await expect
+    .poll(() => app.texts("li .facts"))
+    .toEqual([expect.stringMatching(/^2 windows ?· ?3 tabs/)]);
+  await expect
+    .poll(async () => (await app.find(saveButton)).isEnabled())
+    .toBe(false);
+});
+
+test("pinned tabs are left out of a save", async ({ app }) => {
+  await app.openPages("Alpha", "Beta");
+  await app.openExtension(FULL_VIEW);
+  await app.waitForCurrentSession(2);
+
+  await app.run(
+    `return browser.tabs.query({ title: "Alpha" })
+       .then(([tab]) => browser.tabs.update(tab.id, { pinned: true }))`,
+  );
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Beta"]);
+  await app.saveSession("Work");
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Beta"]);
+
+  // With the setting off the pinned tab counts again: the pin is what left it out.
+  await app.setSettings({ excludePinned: false });
+  await app.driver.navigate().refresh();
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Alpha", "Beta"]);
+  await expect
+    .poll(() => app.texts("li .facts"))
+    .toEqual([expect.stringMatching(/\b1 tab\b/)]);
+});
+
+test("Save prompts for a title and R renames the session", async ({ app }) => {
+  await app.openPages("Alpha");
+  await app.openExtension(FULL_VIEW);
+  await app.setSettings({ doNotAskForTitle: false });
+  await app.waitForCurrentSession(1);
+
+  await app.press("s");
+  await app.submitTitle("Work");
+  await app.waitForSelected("Work");
+
+  // The new session is the selection, so R renames it.
+  await app.press("r");
+  await app.submitTitle("Personal");
+  await expect.poll(() => app.sessionTitles()).toEqual(["Personal"]);
+
+  await app.driver.navigate().refresh();
+  await expect.poll(() => app.sessionTitles()).toEqual(["Personal"]);
+});
+
+test("deleting asks to confirm and Undo brings the session back", async ({
+  app,
+}) => {
+  await app.openPages("Alpha");
+  const page = await app.driver.getWindowHandle();
+  await app.openExtension(FULL_VIEW);
+  await app.saveSession("Work");
+  // The current session now differs from the saved one, so the detail pane tells them apart.
+  await app.addTab(page, "Beta");
+  await app.waitForCurrentSession(2);
+
+  await app.rowAction("Work", "Delete session");
+  await expect
+    .poll(() => app.texts("dialog[open] p"))
+    .toEqual(["Delete “Work”?"]);
+  await app.click(dialogButton("Delete"));
+  await expect.poll(() => app.sessionTitles()).toEqual([]);
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Alpha", "Beta"]);
+
+  await app.click(By.xpath('//footer//button[normalize-space()="Undo"]'));
+  await expect.poll(() => app.sessionTitles()).toEqual(["Work"]);
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Alpha"]);
+});
+
+test("search filters sessions by tab title", async ({ app }) => {
+  await app.openPages("Alpha");
+  const page = await app.driver.getWindowHandle();
+  const view = await app.openExtension(FULL_VIEW);
+  await app.saveSession("First");
+
+  await app.driver.switchTo().window(page);
+  await app.openPages("Beta");
+  await app.driver.switchTo().window(view);
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Alpha"]);
+  await app.click(currentSessionCard);
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Beta"]);
+  await app.saveSession("Second");
+
+  const search = await app.find(searchInput);
+
+  await search.sendKeys("alpha");
+  await expect.poll(() => app.sessionTitles()).toEqual(["First"]);
+
+  await app.click(By.css('button[aria-label="Clear search"]'));
+  await expect.poll(() => app.sessionTitles()).toEqual(["Second", "First"]);
+});
+
+test("Ctrl+K runs a command from the palette", async ({ app }) => {
+  await app.openPages("Alpha");
+  await app.openExtension(FULL_VIEW);
+  await app.saveSession("Work");
+
+  const input = await app.openPalette();
+
+  await input.sendKeys("duplicate");
+  await expect
+    .poll(() => app.texts('[role="option"]'))
+    .toEqual(["Duplicate selected session"]);
+  await input.sendKeys(Key.ENTER);
+
+  await expect.poll(() => app.sessionTitles()).toEqual(["Work (copy)", "Work"]);
+});
+
+test("a tab can be removed from a saved session", async ({ app }) => {
+  await app.openPages("Alpha", "Beta");
+  await app.openExtension(FULL_VIEW);
+  await app.saveSession("Work");
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Alpha", "Beta"]);
+
+  const alpha = '//li[a[normalize-space()="Alpha"]]';
+
+  await app.hover(By.xpath(alpha));
+  await app.click(
+    By.xpath(`${alpha}//button[@aria-label="Remove from session"]`),
+  );
+
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Beta"]);
+  await expect
+    .poll(() => app.texts("li .facts"))
+    .toEqual([expect.stringMatching(/^1 window ?· ?1 tab\b/)]);
+
+  await app.driver.navigate().refresh();
+  await app.click(sessionRow("Work"));
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Beta"]);
+});
+
+test("the toolbar popup shows the saved sessions", async ({ app }) => {
+  await app.openPages("Alpha");
+  await app.openExtension(FULL_VIEW);
+  await app.saveSession("Work");
+
+  const popup = await app.openToolbarPopup();
+
+  await expect
+    .poll(() =>
+      popup<string[]>(
+        `[...content.document.querySelectorAll("li h2")].map((el) => el.textContent.trim())`,
+      ),
+    )
+    .toEqual(["Work"]);
+  // The popup, not the full view: only the popup offers to open the full view.
+  expect(
+    await popup<boolean>(
+      `Boolean(content.document.querySelector('[aria-label="Open full view"]'))`,
+    ),
+  ).toBe(true);
+});

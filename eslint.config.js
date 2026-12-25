@@ -59,7 +59,7 @@ const noStoreWrite = {
 };
 
 export default tseslint.config(
-  { ignores: ["dist/", "node_modules/", "sites/"] },
+  { ignores: ["dist/", "node_modules/", "sites/", "test-results/"] },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   ...svelte.configs["flat/recommended"],
@@ -89,7 +89,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["**/*.config.{js,ts}"],
+    files: ["**/*.config.{js,ts}", "tests/**/*.ts", ".claude/**/*.js"],
     languageOptions: {
       globals: globals.node,
     },
