@@ -1,0 +1,50 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      # Peer-linked pairs: a major bump of one alone fails `npm ci`.
+      vitest:
+        patterns:
+          - vitest
+          - "@vitest/coverage-v8"
+        update-types:
+          - major
+      eslint:
+        patterns:
+          - eslint
+          - "@eslint/js"
+        update-types:
+          - major
+      npm:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: npm
+    directory: /sites
+    schedule:
+      interval: monthly
+    groups:
+      site:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
