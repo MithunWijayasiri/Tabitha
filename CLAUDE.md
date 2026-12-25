@@ -16,17 +16,24 @@ npm run build:ff     # Firefox production -> dist/firefox/
 npm run check        # svelte-check (only type gate)
 npm run lint         # prettier --check && eslint
 npm test             # vitest run
+npm run test:coverage # vitest run + coverage of src/**/*.ts -> coverage/lcov.info
+npm run test:e2e     # build + E2E, both browsers (test:e2e:chrome / test:e2e:firefox for one)
 npm run format       # prettier --write
 ```
 
-- Gates: `check` + `lint` + `test`; CI also runs both builds.
-- Tests: `vitest`, pure TS units only, `*.test.ts` next to the module. No browser test framework.
+- Gates: `check` + `lint` + `test` + `test:e2e`; CI also runs both builds.
+- Unit tests: `vitest`, pure TS only, `*.test.ts` next to the module.
+- E2E: `tests/chrome/` (Playwright), `tests/firefox/` (Selenium under the Playwright runner — Playwright cannot load extensions in Firefox). Both run the production builds; `HEADED=1` shows the browser.
+- UI or browser behavior change → cover it in both suites, including refusal/no-op cases, and check it with the `test-extension` skill before reporting done. Chromium passing proves nothing about Firefox.
+- `test.fail()` in a spec = known product bug in the assertion after it. Fixing the bug → delete that line.
+- `npx playwright install chromium` once + after every `@playwright/test` version change (incl. Dependabot bumps); `npm install` does not download it.
+- CI E2E jobs on PRs run by changed path (`changes` job in `.github/workflows/ci.yml`): unlisted paths run both. New file neither suite reads → list it there.
 - Load unpacked from `dist/chrome/` (Chromium) or `dist/firefox/` (Firefox). Dev output is not standalone — 404s without the vite server.
 - `.gitattributes` forces LF; without it `core.autocrlf` checks out CRLF and `lint` fails locally on every file.
 
 ## Build
 
-Landing page: `sites/index.html` (design rules `docs/DESIGN.md`), deployed by `.github/workflows/pages.yml` on push to `main` touching `sites/**` or the workflow (other pushes don't redeploy), or via manual `workflow_dispatch`.
+Landing page: `sites/`, a separate Astro project with its own `package.json` and lockfile (design rules `docs/DESIGN.md`; `npm run dev` / `npm run build` from `sites/`). Root `check` and ESLint skip it; its `build` type-checks. Deployed by `.github/workflows/pages.yml` on push to `main` touching `sites/**`, `keymap.ts` or `public/icons/**` (the page renders both) or the workflow (other pushes don't redeploy), or via manual `workflow_dispatch`.
 
 Read `docs/BUILD.md` before touching `tools/`, either vite config, or the manifest. Branding lives in `tools/constants.ts`, not the UI.
 

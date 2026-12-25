@@ -1,0 +1,132 @@
+@import "tailwindcss";
+@import "@fontsource-variable/sofia-sans/wght.css";
+@import "@fontsource-variable/sofia-sans-extra-condensed/wght.css";
+@import "@fontsource/yellowtail/400.css";
+@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource-variable/oswald/wght.css";
+
+@theme {
+  --animate-accordion-down: accordion-down 0.22s ease-out;
+  --animate-accordion-up: accordion-up 0.18s ease-in;
+
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--starwind-accordion-content-height);
+    }
+  }
+
+  @keyframes accordion-up {
+    from {
+      height: var(--starwind-accordion-content-height);
+    }
+    to {
+      height: 0;
+    }
+  }
+}
+
+:root {
+  --marigold: #f4b52e;
+  --marigold-lit: #f9c85c;
+  --cream: #fbebcb;
+  --tomato: #c23822;
+  --sky: #93c8de;
+  --steel: #24557a;
+  --ink: #17120e;
+  --ink-soft: #4d4034;
+
+  --sign: "Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif;
+  --script: "Yellowtail", cursive;
+  --body: "Sofia Sans Variable", "Segoe UI", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+
+  --wall: clamp(6px, 0.8vw, 12px);
+  --gutter: clamp(1.25rem, 5vw, 4.5rem);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: var(--ink);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 1.125rem;
+    line-height: 1.55;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--sign);
+    font-weight: 900;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+
+  h2 {
+    font-size: clamp(3rem, 7vw, 6.25rem);
+    line-height: 0.86;
+  }
+
+  h3 {
+    font-size: 2rem;
+    line-height: 1;
+  }
+
+  a:not([data-slot]) {
+    text-underline-offset: 0.2em;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+  }
+
+  a:not([data-slot]):hover {
+    text-decoration-thickness: 3px;
+  }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.88em;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus, var(--ink));
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .wrap {
+    width: min(74rem, 100% - 2 * var(--gutter));
+    margin-inline: auto;
+    padding-block: clamp(4.5rem, 9vw, 8rem);
+  }
+
+  .lede {
+    max-width: 56ch;
+    font-size: 1.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

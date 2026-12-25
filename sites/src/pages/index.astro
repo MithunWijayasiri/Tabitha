@@ -1,0 +1,48 @@
+---
+import "@/styles/starwind.css";
+import signFont from "@fontsource-variable/sofia-sans-extra-condensed/files/sofia-sans-extra-condensed-latin-wght-normal.woff2?url";
+import Features from "@/components/Features.astro";
+import Footer from "@/components/Footer.astro";
+import Hero from "@/components/Hero.astro";
+import Inside from "@/components/Inside.astro";
+import Install from "@/components/Install.astro";
+import Privacy from "@/components/Privacy.astro";
+import Restore from "@/components/Restore.astro";
+
+const title = "Tabitha: save your open tabs, get them back later";
+const description =
+  "A browser extension that saves every window and tab as one session. Close the lot, then get it back when you want it. Nothing leaves your browser.";
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const page = new URL(`${base}/`, Astro.site);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#17120e" />
+    <link rel="canonical" href={page} />
+    <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
+    <link rel="preload" as="font" type="font/woff2" href={signFont} crossorigin />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={page} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={new URL("og.png", page)} />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <Hero />
+    <main>
+      <Inside />
+      <Features />
+      <Restore />
+      <Privacy />
+      <Install />
+    </main>
+    <Footer />
+  </body>
+</html>

@@ -1,0 +1,478 @@
+import type browser from "webextension-polyfill";
+import {
+  changeSettings,
+  expect,
+  openWindow,
+  sessionRows,
+  test,
+} from "./fixtures";
+
+declare const chrome: typeof browser;
+
+test("shows the open tabs and saves them once", async ({
+  view,
+  server,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha", "Beta", "Gamma");
+  await openView();
+
+  const current = view.getByRole("button", { name: /^Current session/ });
+  const save = view.getByRole("button", { name: "Save", exact: true });
+
+  // The view's own tab is an extension page, so it is not part of the session.
+  await expect(current).toContainText("1 window · 3 tabs");
+  await expect(view.getByRole("link")).toHaveText(["Alpha", "Beta", "Gamma"]);
+
+  await openWindow(view, [server.url("Delta")]);
+
+  await expect(current).toContainText("2 windows · 4 tabs");
+
+  await save.click();
+
+  await expect(view.getByRole("status")).toContainText("Session saved");
+  await expect(sessionRows(view)).toHaveCount(1);
+  await expect(sessionRows(view)).toContainText("2 windows · 4 tabs");
+  await expect(save).toBeDisabled();
+
+  await view.reload();
+
+  await expect(sessionRows(view)).toContainText("2 windows · 4 tabs");
+  await expect(save).toBeDisabled();
+});
+
+test("prompts for a title on save and renames, by keyboard", async ({
+  view,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha");
+  await openView();
+  await changeSettings(view, { doNotAskForTitle: false });
+
+  await expect(view.getByRole("link", { name: "Alpha" })).toBeVisible();
+
+  const dialog = view.getByRole("dialog");
+  const name = dialog.getByRole("textbox", { name: "Session name" });
+
+  await view.keyboard.press("s");
+
+  await expect(dialog).toContainText("Save session");
+  await expect(name).toBeFocused();
+
+  await view.keyboard.type("Research");
+  await view.keyboard.press("Enter");
+
+  await expect(dialog).toBeHidden();
+  await expect(sessionRows(view).getByRole("heading")).toHaveText("Research");
+  // The new session is selected only once this shows.
+  await expect(view.getByText(/^Saved /)).toBeVisible();
+
+  await view.keyboard.press("r");
+
+  await expect(dialog).toContainText("Rename session");
+  await expect(name).toBeFocused();
+
+  await view.keyboard.type("Reading list");
+  await view.keyboard.press("Enter");
+
+  await expect(sessionRows(view).getByRole("heading")).toHaveText(
+    "Reading list",
+  );
+
+  await view.reload();
+
+  await expect(sessionRows(view).getByRole("heading")).toHaveText(
+    "Reading list",
+  );
+});
+
+test("deletes after confirmation and undoes the delete", async ({
+  view,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha", "Beta");
+  await openView();
+  await expect(view.getByRole("link")).toHaveText(["Alpha", "Beta"]);
+  await view.getByRole("button", { name: "Save", exact: true }).click();
+
+  const rows = sessionRows(view);
+  const dialog = view.getByRole("dialog");
+
+  await expect(rows).toHaveCount(1);
+  await rows.hover();
+  await rows.getByRole("button", { name: "Delete session" }).click();
+
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await expect(dialog).toBeHidden();
+  await view.reload();
+  await expect(rows).toHaveCount(1);
+
+  await rows.hover();
+  await rows.getByRole("button", { name: "Delete session" }).click();
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+
+  await expect(rows).toHaveCount(0);
+  await expect(
+    view.getByText("You have not saved a session yet."),
+  ).toBeVisible();
+
+  await view.getByRole("button", { name: "Undo" }).click();
+
+  await expect(view.getByRole("status")).toContainText("Session restored");
+  await expect(rows).toContainText("1 window · 2 tabs");
+
+  await view.reload();
+
+  await expect(rows).toContainText("1 window · 2 tabs");
+});
+
+test("search filters sessions by tab title", async ({
+  view,
+  openTabs,
+  openView,
+}) => {
+  const [alpha] = await openTabs("Alpha");
+  await openView();
+
+  const rows = sessionRows(view);
+  const save = view.getByRole("button", { name: "Save", exact: true });
+
+  await expect(view.getByRole("link")).toHaveText(["Alpha"]);
+  await save.click();
+  await expect(rows).toHaveCount(1);
+
+  await openTabs("Beta", "Gamma");
+  await alpha!.close();
+  await view.bringToFront();
+
+  await expect(
+    view.getByRole("button", { name: /^Current session/ }),
+  ).toContainText("2 tabs");
+  await save.click();
+  await expect(rows).toHaveCount(2);
+
+  const search = view.getByRole("textbox", {
+    name: "Search sessions and tabs",
+  });
+
+  await view.keyboard.press("f");
+  await expect(search).toBeFocused();
+  await view.keyboard.type("alpha");
+
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("1 window · 1 tab");
+
+  await search.fill("nothing like this");
+
+  await expect(rows).toHaveCount(0);
+  await expect(
+    view.getByText("No session or tab matches “nothing like this”."),
+  ).toBeVisible();
+  await expect(
+    view.getByText("No tab in this session matches “nothing like this”."),
+  ).toBeVisible();
+
+  await view.getByRole("button", { name: "Clear search" }).first().click();
+
+  await expect(rows).toHaveCount(2);
+});
+
+test("command palette runs the chosen command", async ({
+  view,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha");
+  await openView();
+  await expect(view.getByRole("link", { name: "Alpha" })).toBeVisible();
+
+  const palette = view.getByRole("combobox", { name: "Command" });
+
+  await view.keyboard.press("Control+k");
+  await expect(palette).toBeFocused();
+  await view.keyboard.type("save current");
+
+  await expect(view.getByRole("option")).toHaveText([/^Save current session/]);
+
+  await view.keyboard.press("Enter");
+
+  await expect(palette).toBeHidden();
+  await expect(sessionRows(view)).toContainText("1 window · 1 tab");
+});
+
+test("removes a tab from a saved session", async ({
+  view,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha", "Beta", "Gamma");
+  await openView();
+
+  const rows = sessionRows(view);
+  const links = view.getByRole("link");
+
+  await expect(links).toHaveText(["Alpha", "Beta", "Gamma"]);
+  await view.getByRole("button", { name: "Save", exact: true }).click();
+
+  // Saving selects the new session, so the tab pane now shows the stored copy.
+  await expect(view.getByText(/^Saved /)).toBeVisible();
+
+  // last(): the window's list item contains the link too.
+  const beta = view
+    .getByRole("listitem")
+    .filter({ has: view.getByRole("link", { name: "Beta" }) })
+    .last();
+
+  await beta.hover();
+  await beta.getByRole("button", { name: "Remove from session" }).click();
+
+  await expect(view.getByRole("status")).toContainText("Session updated");
+  await expect(links).toHaveText(["Alpha", "Gamma"]);
+  await expect(rows).toContainText("1 window · 2 tabs");
+
+  await view.reload();
+  await rows.getByRole("button", { name: /1 window · 2 tabs/ }).click();
+
+  await expect(view.getByText(/^Saved /)).toBeVisible();
+  await expect(links).toHaveText(["Alpha", "Gamma"]);
+});
+
+test("refuses to save again while nothing changed", async ({
+  view,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha");
+  await openView();
+  await expect(view.getByRole("link")).toHaveText(["Alpha"]);
+
+  const save = view.getByRole("button", { name: "Save", exact: true });
+
+  await save.click();
+  await expect(sessionRows(view)).toHaveCount(1);
+  await expect(save).toBeDisabled();
+
+  // The key is not disabled along with the button.
+  await view.keyboard.press("s");
+
+  await expect(view.getByRole("alert")).toContainText(
+    "Change a tab before saving again",
+  );
+
+  await view.reload();
+
+  await expect(sessionRows(view)).toHaveCount(1);
+});
+
+test("refuses to save when no tab is open", async ({
+  view,
+  openTabs,
+  openView,
+}) => {
+  const [alpha] = await openTabs("Alpha");
+  await openView();
+  // "0 tabs" also shows before the first read, so wait for a tab and close it.
+  await expect(view.getByRole("link")).toHaveText(["Alpha"]);
+  await alpha!.close();
+
+  await expect(
+    view.getByRole("button", { name: /^Current session/ }),
+  ).toContainText("0 windows · 0 tabs");
+
+  await view.getByRole("button", { name: "Save", exact: true }).click();
+
+  await expect(view.getByRole("alert")).toContainText(
+    "Open a tab before saving",
+  );
+  await expect(sessionRows(view)).toHaveCount(0);
+});
+
+test("refuses to rename or delete the current session", async ({
+  view,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha");
+  await openView();
+  await expect(view.getByRole("link")).toHaveText(["Alpha"]);
+
+  await view.keyboard.press("r");
+
+  await expect(view.getByRole("alert")).toContainText("Nothing to rename");
+  await expect(view.getByRole("dialog")).toHaveCount(0);
+
+  await view.keyboard.press("Delete");
+
+  await expect(view.getByRole("alert")).toContainText("Nothing to delete");
+  await expect(view.getByRole("dialog")).toHaveCount(0);
+});
+
+test("name prompt rejects bad names, and dismissing it saves nothing", async ({
+  view,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha");
+  await openView();
+  await changeSettings(view, { doNotAskForTitle: false });
+  await expect(view.getByRole("link")).toHaveText(["Alpha"]);
+
+  const dialog = view.getByRole("dialog");
+  const name = dialog.getByRole("textbox", { name: "Session name" });
+  const confirm = dialog.getByRole("button", { name: "Save", exact: true });
+
+  await view.keyboard.press("s");
+  await expect(name).toBeFocused();
+
+  await expect(dialog).toContainText("Use between 1 and 120 characters.");
+  await expect(confirm).toBeDisabled();
+  await view.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+
+  await view.keyboard.type("<b>");
+
+  await expect(dialog).toContainText("A session name cannot contain < or >.");
+  await expect(confirm).toBeDisabled();
+  await view.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+
+  await view.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  await view.keyboard.press("s");
+  await expect(name).toBeFocused();
+  await view.keyboard.type("Dropped");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+
+  // A later save landing alone shows the dismissed prompts saved nothing.
+  await view.keyboard.press("s");
+  await expect(name).toBeFocused();
+  await view.keyboard.type("Kept");
+  await view.keyboard.press("Enter");
+
+  const headings = sessionRows(view).getByRole("heading");
+
+  await expect(headings).toHaveText(["Kept"]);
+  await expect(view.getByText(/^Saved /)).toBeVisible();
+
+  await view.keyboard.press("r");
+  await expect(name).toBeFocused();
+  await view.keyboard.type("Renamed");
+  await view.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  await view.reload();
+
+  await expect(headings).toHaveText(["Kept"]);
+});
+
+test("command palette with no match runs nothing", async ({
+  view,
+  openView,
+}) => {
+  await openView();
+
+  const palette = view.getByRole("combobox", { name: "Command" });
+
+  await view.keyboard.press("Control+k");
+  await expect(palette).toBeFocused();
+  await view.keyboard.type("zzz");
+
+  await expect(view.getByText("No command matches “zzz”.")).toBeVisible();
+  await expect(view.getByRole("option")).toHaveCount(0);
+
+  await view.keyboard.press("Enter");
+  await expect(palette).toBeVisible();
+
+  await view.keyboard.press("Escape");
+  await expect(palette).toBeHidden();
+});
+
+test("ignores shortcuts while typing and behind a dialog", async ({
+  view,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha");
+  await openView();
+  // With the prompt on, a save that slipped through would show a dialog at once.
+  await changeSettings(view, { doNotAskForTitle: false });
+  await expect(view.getByRole("link")).toHaveText(["Alpha"]);
+
+  const dialog = view.getByRole("dialog");
+  const rows = sessionRows(view);
+
+  await view.keyboard.press("s");
+  await expect(dialog).toBeVisible();
+  await view.keyboard.type("Kept");
+  await view.keyboard.press("Enter");
+  await expect(rows.getByRole("heading")).toHaveText(["Kept"]);
+  await expect(view.getByText(/^Saved /)).toBeVisible();
+
+  const search = view.getByRole("textbox", {
+    name: "Search sessions and tabs",
+  });
+
+  await search.click();
+  await view.keyboard.type("srcde");
+  await view.keyboard.press("Delete");
+
+  await expect(search).toHaveValue("srcde");
+  await expect(dialog).toHaveCount(0);
+
+  await view.keyboard.press("Escape");
+  await expect(search).toHaveValue("");
+
+  // The same key works once the box is left.
+  await view.keyboard.press("Delete");
+  await expect(dialog).toContainText("Delete “Kept”?");
+
+  for (const key of ["s", "r", "c", "f"]) await view.keyboard.press(key);
+
+  await expect(dialog).toHaveCount(1);
+  await expect(dialog).toContainText("Delete “Kept”?");
+  await expect(search).not.toBeFocused();
+
+  await view.keyboard.press("Escape");
+
+  await expect(dialog).toBeHidden();
+  // "c" would have switched to the current session.
+  await expect(view.getByText(/^Saved /)).toBeVisible();
+  await expect(rows).toHaveCount(1);
+});
+
+test("leaves pinned tabs out of a saved session", async ({
+  view,
+  server,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha", "Beta");
+  await openView();
+
+  const links = view.getByRole("link");
+
+  await expect(links).toHaveText(["Alpha", "Beta"]);
+
+  await view.evaluate(async (url) => {
+    const tabs = await chrome.tabs.query({});
+    const beta = tabs.find((tab) => tab.url === url)!;
+
+    await chrome.tabs.update(beta.id!, { pinned: true });
+  }, server.url("Beta"));
+
+  await expect(links).toHaveText(["Alpha"]);
+  await view.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(view.getByText(/^Saved /)).toBeVisible();
+  await expect(sessionRows(view)).toContainText("1 window · 1 tab");
+  await expect(links).toHaveText(["Alpha"]);
+
+  // Beta is still open: turning the setting off brings it back.
+  await changeSettings(view, { excludePinned: false });
+  await expect(links).toHaveText(["Beta", "Alpha"]);
+});

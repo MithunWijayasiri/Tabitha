@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="./assets/github-banner.png" alt="Tabitha banner" width="1024">
+  <img src="./assets/github-banner.png" alt="Tabitha banner" width="840">
 </p>
 
 ## What it does
@@ -67,9 +67,10 @@ npm run dev      # Chromium, with hot reload
 npm run check    # svelte-check, the type gate
 npm run lint     # prettier --check and eslint
 npm run test     # vitest
+npm run test:e2e # builds, then Chromium and Firefox E2E (first: npx playwright install chromium)
 ```
 
-`check`, `lint`, and `test` all have to pass. The dev build needs the Vite server running, so build with `npm run build` or `npm run build:ff` before handing the folder to anyone.
+`check`, `lint`, `test`, and `test:e2e` all have to pass. The dev build needs the Vite server running, so build with `npm run build` or `npm run build:ff` before handing the folder to anyone.
 
 Svelte 5, TypeScript, Vite 8, UnoCSS, `idb`, `webextension-polyfill`. `CLAUDE.md` covers the build pipeline and architecture.
 

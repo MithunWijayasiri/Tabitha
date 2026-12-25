@@ -14,6 +14,40 @@ permissions:
   contents: read
 
 jobs:
+  # PRs only: pushes to main run every job.
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      chrome: ${{ steps.filter.outputs.chrome }}
+      firefox: ${{ steps.filter.outputs.firefox }}
+
+    steps:
+      # HEAD is the PR merge commit; depth 2 includes its first parent, the base branch.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Map changed files to E2E jobs
+        id: filter
+        run: |
+          # --no-renames lists both paths of a moved file.
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          chrome=false firefox=false
+          while IFS= read -r file; do
+            case "$file" in
+              # Neither suite reads these. `*` also matches `/`.
+              sites/* | docs/* | assets/* | .claude/* | *.md | LICENSE | .gitattributes | .gitignore | codecov.yml) ;;
+              .github/ISSUE_TEMPLATE/* | .github/dependabot.yml | .github/workflows/pages.yml | .github/workflows/release.yml) ;;
+              tests/chrome/*) chrome=true ;;
+              tests/firefox/*) firefox=true ;;
+              # Unlisted paths run both.
+              *) chrome=true firefox=true ;;
+            esac
+          done <<< "$files"
+          printf '%s\n' "chrome=$chrome" "firefox=$firefox" | tee -a "$GITHUB_OUTPUT"
+
   verify:
     runs-on: ubuntu-latest
 
@@ -38,7 +72,15 @@ jobs:
         run: npm run lint
 
       - name: Test
-        run: npm test
+        run: npm run test:coverage
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage/lcov.info
+          disable_search: true
+          fail_ci_if_error: false
 
       # Both targets: the manifest, permissions and background entry all diverge
       # between Chromium and Firefox, so a green Chromium build proves nothing
@@ -48,3 +90,72 @@ jobs:
 
       - name: Build (Firefox)
         run: npm run build:ff
+
+  e2e-chrome:
+    name: E2E Chrome
+    needs: changes
+    # != false: a skipped or failed `changes` job runs everything.
+    if: ${{ !cancelled() && needs.changes.outputs.chrome != 'false' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      - name: Build and run E2E
+        run: npm run test:e2e:chrome
+
+  e2e-firefox:
+    name: E2E Firefox
+    needs: changes
+    # != false: a skipped or failed `changes` job runs everything.
+    if: ${{ !cancelled() && needs.changes.outputs.firefox != 'false' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+
+      - run: npm ci
+
+      # Uses the Firefox preinstalled on the runner.
+      - name: Build and run E2E
+        run: npm run test:e2e:firefox
+
+  site:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: sites
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+          cache-dependency-path: sites/package-lock.json
+
+      - run: npm ci
+
+      - name: Type-check and build
+        run: npm run build
