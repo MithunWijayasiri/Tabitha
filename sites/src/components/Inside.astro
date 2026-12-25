@@ -1,0 +1,157 @@
+---
+// The extension's own key table, so this page cannot drift from it.
+import { keymap } from "../../../src/core/constants/keymap";
+import Headline from "./Headline.astro";
+import Plate from "./Plate.astro";
+import Popup from "./Popup.astro";
+
+const caps: Record<string, string> = { CTRL: "Ctrl", Delete: "Del" };
+---
+
+<Plate id="inside" tone="sky" rays={["50%", "0%"]}>
+  <div class="wrap">
+    <div class="intro">
+      <Headline script="Old-fashioned name,">modern inside</Headline>
+      <p class="lede">
+        This is what opens when you click the icon, filled with example tabs.
+        Pick a session, search for “bakery”, or switch it to dark.
+      </p>
+    </div>
+
+    <Popup />
+
+    <div class="keys">
+      <p>Or use the shortcuts. Your own keyboard works too.</p>
+      <ul>
+        {
+          keymap.map(({ id, keys, action }) => (
+            <li>
+              <button type="button" data-command={id} aria-label={action}>
+                {keys.map((key) => (
+                  <span class:list={{ long: key.length > 1 }}>{caps[key] ?? key}</span>
+                ))}
+              </button>
+              <small>{action}</small>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </div>
+</Plate>
+
+<style>
+  .intro {
+    margin-bottom: clamp(2.5rem, 5vw, 3.5rem);
+    text-align: center;
+  }
+
+  .lede {
+    margin: 2.25rem auto 0;
+    text-wrap: balance;
+  }
+
+  .wrap :global(.popup) {
+    max-width: 62rem;
+    margin-inline: auto;
+    box-shadow:
+      0 0 0 4px var(--ink),
+      0 14px 0 4px rgb(23 18 14 / 0.85);
+  }
+
+  .keys {
+    max-width: 62rem;
+    margin: clamp(3.5rem, 6vw, 5rem) auto 0;
+  }
+
+  .keys p {
+    font-family: var(--script);
+    font-size: clamp(1.75rem, 3vw, 2.375rem);
+    line-height: 1.1;
+    text-align: center;
+  }
+
+  .keys ul {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 1.5rem 0.75rem;
+    margin-top: 2rem;
+  }
+
+  .keys li {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 1.125rem;
+    text-align: center;
+  }
+
+  .keys small {
+    max-width: 13ch;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+
+  /* A typewriter key: metal ring, dark cap, on a stem that shortens when hit. */
+  .keys button {
+    display: grid;
+    place-content: center;
+    width: 4.5rem;
+    height: 4.5rem;
+    border: 3px solid var(--ink);
+    border-radius: 50%;
+    background: #2b211a;
+    color: var(--cream);
+    font: 800 2.125rem/0.85 var(--sign);
+    text-transform: uppercase;
+    box-shadow:
+      inset 0 0 0 5px #e4dccb,
+      inset 0 0 0 7px var(--ink),
+      0 9px 0 var(--ink);
+    transition:
+      translate 0.09s,
+      box-shadow 0.09s;
+  }
+
+  .keys .long {
+    font-size: 1.25rem;
+  }
+
+  .keys button:hover {
+    background: var(--tomato);
+  }
+
+  .keys button:active,
+  .keys button.down {
+    translate: 0 8px;
+    background: var(--tomato);
+    box-shadow:
+      inset 0 0 0 5px #e4dccb,
+      inset 0 0 0 7px var(--ink),
+      0 1px 0 var(--ink);
+  }
+
+  @media (max-width: 60rem) {
+    .keys ul {
+      grid-template-columns: repeat(4, 1fr);
+    }
+  }
+
+  @media (max-width: 26rem) {
+    .keys button {
+      width: 3.75rem;
+      height: 3.75rem;
+      font-size: 1.75rem;
+    }
+
+    .keys .long {
+      font-size: 1.0625rem;
+    }
+
+    .keys small {
+      font-size: 0.8125rem;
+    }
+  }
+</style>

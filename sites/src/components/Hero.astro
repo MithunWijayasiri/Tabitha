@@ -1,0 +1,427 @@
+---
+import { Image } from "astro:assets";
+import mascot from "@/assets/mascot.webp";
+import { Button } from "@/components/starwind/button";
+import { favicon, moreTabs, openWindows } from "@/data/sessions";
+import { repo } from "@/data/product";
+import Plate from "./Plate.astro";
+import Wordmark from "./Wordmark.astro";
+
+const tabs = openWindows.flat();
+const sizes = "(max-width: 60rem) 90vw, 44vw";
+const widths = [420, 640, 900, 1232];
+
+// left, top, size and delay of each sparkle.
+const sparkles = [
+  ["36%", "9%", 52, 0],
+  ["92%", "13%", 64, 0.6],
+  ["95%", "45%", 34, 2.1],
+  ["3.5%", "17%", 58, 1.7],
+] as const;
+
+const burst = Array.from({ length: 36 }, (_, i) => {
+  const angle = (i * Math.PI) / 18;
+  const radius = i % 2 ? 40 : 48;
+
+  return `${(Math.cos(angle) * radius).toFixed(1)},${(Math.sin(angle) * radius).toFixed(1)}`;
+}).join(" ");
+---
+
+<header id="top">
+  <div class="strip" data-strip aria-hidden="true">
+    <span class="tab here"><span>Tabitha</span></span>
+    {
+      tabs.map(([title, domain]) => (
+        <span class="tab" data-tab>
+          <i style={{ background: favicon(domain) }} />
+          <span>{title}</span>
+        </span>
+      ))
+    }
+  </div>
+
+  <Plate tone="marigold" class="hero" rays={["23%", "46%"]}>
+    <div class="dots" aria-hidden="true"></div>
+
+    {
+      sparkles.map(([left, top, size, delay]) => (
+        <svg
+          class="sparkle"
+          style={{ left, top, width: size + "px", "animation-delay": delay + "s" }}
+          viewBox="0 0 48 48"
+          aria-hidden="true"
+        >
+          <path d="M24-6c1 17 4 23 8 25 4 2 7 4 16 5-9 1-12 3-16 5-4 2-7 8-8 25-1-17-4-23-8-25-4-2-7-4-16-5 9-1 12-3 16-5 4-2 7-8 8-25Z" />
+        </svg>
+      ))
+    }
+
+    <nav aria-label="Page">
+      <a href="#inside">Look inside</a>
+      <a href="#restore">Restoring</a>
+      <a href="#privacy">Privacy</a>
+      <a href={repo}>GitHub</a>
+    </nav>
+
+    <div class="copy">
+      <h1>
+        <span class="sr-only">Tabitha. Save. Manage. Restore.</span>
+        <Wordmark />
+      </h1>
+      <p class="lede">
+        A browser extension that saves every window and tab you have open. Close
+        the lot. They'll be there when you want them back.
+      </p>
+      <div class="actions">
+        <Button href="#install" variant="primary">Get Tabitha</Button>
+        <Button data-action>Save all {tabs.length} tabs</Button>
+      </div>
+      <p class="sr-only" role="status" data-status></p>
+    </div>
+
+    <a class="burst" href="#install">
+      <svg viewBox="-50 -50 100 100" aria-hidden="true"><polygon points={burst} /></svg>
+      <span><b>Free</b> and open source</span>
+    </a>
+
+    <div class="stage" data-stage>
+      <Image src={mascot} alt="" {widths} {sizes} loading="eager" fetchpriority="high" />
+      <div class="flying" data-flying></div>
+      <Image src={mascot} alt="" {widths} {sizes} loading="eager" class="front" />
+      <p class="label" aria-hidden="true">
+        <span data-label>Nothing saved yet</span>
+        <strong><b data-count>0</b> tabs</strong>
+      </p>
+    </div>
+  </Plate>
+</header>
+
+<script id="more-tabs" type="application/json" set:html={JSON.stringify(moreTabs.map(([title, domain]) => [title, favicon(domain)]))} />
+<script>
+  import "@/scripts/hero";
+</script>
+
+<style>
+  /* A browser's tab strip, sitting on top of the plate like a real window. */
+  .strip {
+    display: flex;
+    align-items: end;
+    height: 2.75rem;
+    padding: 0.4rem calc(var(--wall) + 1.5rem) 0;
+    margin-bottom: calc(var(--wall) * -1);
+    overflow: hidden;
+    font: 500 0.75rem/1 "Inter Variable", sans-serif;
+    color: #cdbfa8;
+  }
+
+  .tab {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+    max-width: 13rem;
+    height: 100%;
+    padding-inline: clamp(1px, 0.2vw, 0.5rem);
+    border-left: 1px solid #4a3d31;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .tab i {
+    flex: none;
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 3px;
+  }
+
+  .tab.here {
+    flex: none;
+    padding-inline: 1.1rem;
+    border: 0;
+    border-radius: 9px 9px 0 0;
+    background: var(--cream);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .here + .tab {
+    border: 0;
+  }
+
+  .tab.fresh {
+    animation: open-tab 0.35s ease-out;
+  }
+
+  @keyframes open-tab {
+    from {
+      flex-grow: 0;
+      background: #6b5846;
+    }
+  }
+
+  #top :global(.hero) {
+    --turning: running;
+    display: grid;
+    grid-template-areas: "nav nav" "stage copy";
+    grid-template-rows: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
+    min-height: calc(100svh - 2.75rem - var(--wall));
+  }
+
+  /* Halftone, heaviest in the corner behind her. */
+  .dots {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(#d98a14 32%, transparent 35%) 0 0 / 11px 11px;
+    mask-image: radial-gradient(ellipse 52% 80% at 0% 100%, #000 10%, transparent 78%);
+  }
+
+  .sparkle {
+    position: absolute;
+    fill: #fff8e6;
+    stroke: var(--ink);
+    stroke-width: 2;
+    overflow: visible;
+    animation: twinkle 3.4s ease-in-out infinite;
+  }
+
+  @keyframes twinkle {
+    0%,
+    62%,
+    100% {
+      scale: 1;
+    }
+    78% {
+      scale: 0.25;
+      rotate: 45deg;
+    }
+  }
+
+  nav {
+    grid-area: nav;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem clamp(1rem, 2.4vw, 2.25rem);
+    padding: 1.5rem clamp(3rem, 5vw, 4.5rem) 0;
+    font-weight: 700;
+  }
+
+  nav a:not(:hover) {
+    text-decoration-color: transparent;
+  }
+
+  .copy {
+    grid-area: copy;
+    align-self: center;
+    padding: 1rem clamp(1.5rem, 5vw, 5rem) 3.5rem clamp(0.5rem, 2vw, 2.5rem);
+  }
+
+  .copy h1 :global(svg) {
+    width: min(100%, 47rem);
+    animation: hang 0.8s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+  }
+
+  @keyframes hang {
+    from {
+      opacity: 0;
+      rotate: -7deg;
+      scale: 0.86;
+    }
+  }
+
+  .lede {
+    max-width: 34ch;
+    margin: 1.75rem 0 2rem;
+    font-size: clamp(1.25rem, 1.75vw, 1.625rem);
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .actions :global([data-action]) {
+    min-width: 13.5rem;
+  }
+
+  .burst {
+    position: absolute;
+    right: clamp(1.5rem, 4vw, 4rem);
+    bottom: clamp(1.5rem, 4vw, 3.25rem);
+    display: grid;
+    place-items: center;
+    width: clamp(7.5rem, 11.5vw, 10.5rem);
+    aspect-ratio: 1;
+    color: var(--cream);
+    font: 800 clamp(1.125rem, 1.6vw, 1.5rem)/0.9 var(--sign);
+    text-align: center;
+    text-transform: uppercase;
+    rotate: 10deg;
+    transition: rotate 0.5s cubic-bezier(0.3, 2, 0.5, 1);
+  }
+
+  .burst:not([data-slot]) {
+    text-decoration: none;
+  }
+
+  .burst:hover {
+    rotate: -8deg;
+  }
+
+  .burst > * {
+    grid-area: 1 / 1;
+  }
+
+  .burst svg {
+    fill: var(--steel);
+    stroke: var(--ink);
+    stroke-width: 2.5;
+    filter: drop-shadow(0 5px 0 var(--ink));
+  }
+
+  .burst span {
+    position: relative;
+    max-width: 6.5ch;
+  }
+
+  .burst b {
+    display: block;
+    color: var(--marigold);
+    font: 400 1.9em/0.9 var(--script);
+    text-transform: none;
+  }
+
+  .stage {
+    grid-area: stage;
+    align-self: end;
+    position: relative;
+    z-index: 1;
+    container-type: inline-size;
+    width: min(46vw, (100svh - 7rem) * 0.753);
+    aspect-ratio: 1232 / 1636;
+    margin-left: clamp(0.5rem, 2.5vw, 3rem);
+    transform-origin: 50% 100%;
+    animation: rise 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  }
+
+  @keyframes rise {
+    from {
+      translate: 0 12%;
+      opacity: 0;
+    }
+  }
+
+  .stage :global(img) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* The front folder again, so tabs can drop in behind it. */
+  .stage :global(.front) {
+    clip-path: polygon(12% 100%, 13.2% 84.6%, 14.4% 82.4%, 17% 81.9%, 40.5% 82.6%, 82% 84.7%, 85.4% 86.2%, 86.5% 88.6%, 85.4% 100%);
+  }
+
+  .flying {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .flying :global(i) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 2.6rem;
+    height: 1.9rem;
+    border: 2.5px solid var(--ink);
+    border-radius: 6px;
+    background: linear-gradient(var(--site) 34%, var(--ink) 34% 42%, #fffaf0 42%);
+    offset-rotate: 0deg;
+  }
+
+  .label {
+    position: absolute;
+    left: 19%;
+    right: 18%;
+    top: 86.6%;
+    rotate: 2.2deg;
+    font-family: var(--script);
+    font-size: 6cqi;
+    line-height: 1;
+    text-align: center;
+  }
+
+  .label strong {
+    display: block;
+    font-family: var(--sign);
+    font-size: 13.5cqi;
+    font-weight: 900;
+    line-height: 0.88;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 75rem) {
+    .burst {
+      bottom: 1.5rem;
+      width: 6.75rem;
+      font-size: 1rem;
+    }
+  }
+
+  @media (max-width: 60rem) {
+    #top :global(.hero) {
+      grid-template-areas: "nav" "copy" "stage";
+      grid-template-rows: auto auto 1fr;
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    nav {
+      justify-content: center;
+      padding-inline: 2.5rem;
+    }
+
+    .copy {
+      justify-self: center;
+      padding: 1.5rem var(--gutter) 1rem;
+      text-align: center;
+    }
+
+    .copy h1 :global(svg) {
+      margin-inline: auto;
+    }
+
+    .lede {
+      margin-inline: auto;
+    }
+
+    .actions {
+      justify-content: center;
+    }
+
+    .stage {
+      justify-self: center;
+      width: min(88%, 34rem);
+      margin: 0;
+    }
+
+    .sparkle {
+      display: none;
+    }
+
+    .burst {
+      right: 1rem;
+      bottom: min(84vw, 32.5rem);
+      width: 7rem;
+    }
+  }
+</style>

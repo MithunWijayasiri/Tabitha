@@ -1,12 +1,14 @@
 name: Pages
 
-# Publishes sites/ as the GitHub Pages site. Requires Settings → Pages → Source
+# Builds sites/ with Astro and publishes it as the GitHub Pages site. Requires Settings → Pages → Source
 # set to "GitHub Actions".
 on:
   push:
     branches: [main]
     paths:
       - "sites/**"
+      # The page renders its shortcuts from this file.
+      - "src/core/constants/keymap.ts"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -33,11 +35,23 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+          cache-dependency-path: sites/package-lock.json
+
+      - run: npm ci
+        working-directory: sites
+
+      - run: npm run build
+        working-directory: sites
+
       - uses: actions/configure-pages@v6
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: sites
+          path: sites/dist
 
       - id: deployment
         uses: actions/deploy-pages@v5

@@ -1,0 +1,227 @@
+---
+import { Button } from "@/components/starwind/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/starwind/tabs";
+import { downloads, repo, version } from "@/data/product";
+import Headline from "./Headline.astro";
+import Plate from "./Plate.astro";
+
+const commands = `git clone ${repo}.git
+cd Tabitha
+npm install
+npm run build
+npm run build:ff`;
+---
+
+<Plate id="install" tone="marigold" rays={["50%", "38%"]}>
+  <div class="wrap">
+    <div class="intro">
+      <Headline script="Send for yours">today</Headline>
+      <p class="lede">
+        Tabitha {version} is free. It isn't in the browser stores yet, so you
+        install it from the file.
+      </p>
+    </div>
+
+    <div class="coupon">
+      <svg class="scissors" viewBox="0 0 88 56" aria-hidden="true">
+        <g fill="none" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round">
+          <g class="blade"><path fill="#d9d2c4" d="M26 36 84 20c1 6-3 10-9 11L34 41Z"></path><circle cx="15" cy="44" r="9" fill="var(--tomato)"></circle><circle cx="15" cy="44" r="4" fill="var(--cream)"></circle></g>
+          <g class="blade"><path fill="#f1ece0" d="M26 20 84 36c1-6-3-10-9-11L34 15Z"></path><circle cx="15" cy="12" r="9" fill="var(--tomato)"></circle><circle cx="15" cy="12" r="4" fill="var(--cream)"></circle></g>
+        </g>
+        <circle cx="40" cy="28" r="2.5" fill="var(--ink)"></circle>
+      </svg>
+
+      <Tabs defaultValue="chromium">
+        <TabsList aria-label="Your browser">
+          <TabsTrigger value="chromium">Chrome, Edge, Opera</TabsTrigger>
+          <TabsTrigger value="firefox">Firefox</TabsTrigger>
+          <TabsTrigger value="source">From source</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="chromium">
+          <div class="pane">
+            <ol>
+              <li><span>Download the zip and unpack it into a folder you'll keep. The browser runs Tabitha from there.</span></li>
+              <li><span>Open <code>chrome://extensions</code> and turn on Developer mode.</span></li>
+              <li><span>Click <strong>Load unpacked</strong> and pick the folder.</span></li>
+            </ol>
+            <Button href={downloads.chromium} variant="primary">Download the zip</Button>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="firefox">
+          <div class="pane">
+            <ol>
+              <li><span>Download the file.</span></li>
+              <li><span>Open it in Firefox, or drag it onto the window. Mozilla has signed it.</span></li>
+              <li><span>Confirm the install. You need Firefox 140 or newer.</span></li>
+            </ol>
+            <Button href={downloads.firefox} variant="primary">Download for Firefox</Button>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="source">
+          <div class="pane">
+            <div class="source">
+              <p>You need Node 22 and npm.</p>
+              <pre tabindex="0" aria-label="Build commands"><code data-commands>{commands}</code></pre>
+              <p>
+                Load <code>dist/chrome/</code> as an unpacked extension. In
+                Firefox, open <code>about:debugging</code>, then This Firefox, and
+                load any file in <code>dist/firefox/</code> as a temporary add-on.
+              </p>
+            </div>
+            <Button data-copy>Copy commands</Button>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </div>
+  </div>
+</Plate>
+
+<script>
+  const section = document.querySelector<HTMLElement>("#install")!;
+
+  if (navigator.userAgent.includes("Firefox"))
+    addEventListener("load", () =>
+      section.querySelector<HTMLElement>("[role=tab]:nth-child(2)")!.click(),
+    );
+
+  const copy = section.querySelector<HTMLButtonElement>("[data-copy]")!;
+
+  copy.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(
+      section.querySelector("[data-commands]")!.textContent!,
+    );
+
+    copy.textContent = "Copied";
+    setTimeout(() => (copy.textContent = "Copy commands"), 1600);
+  });
+</script>
+
+<style>
+  .intro {
+    --letters: var(--tomato);
+    text-align: center;
+  }
+
+  .lede {
+    margin: 2.25rem auto 0;
+    text-wrap: balance;
+  }
+
+  .coupon {
+    position: relative;
+    margin-top: clamp(3rem, 6vw, 4.5rem);
+    padding: clamp(1.75rem, 4vw, 3.25rem);
+    border: 4px dashed var(--ink);
+    background: #fff8e8;
+  }
+
+  /* Cuts along the dashed line as the coupon scrolls into view. */
+  .scissors {
+    --at: 6%;
+    position: absolute;
+    left: var(--at);
+    bottom: 100%;
+    width: 5.5rem;
+    margin-bottom: calc(-1.75rem + 2px);
+    overflow: visible;
+  }
+
+  .blade {
+    transform-origin: 40px 28px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .scissors {
+        /* Through a variable, or the minifier folds it into the shorthand, which browsers reject. */
+        --timeline: view();
+        animation: cut linear both;
+        animation-timeline: var(--timeline);
+        animation-range: entry 100% exit 0%;
+      }
+    }
+
+    .blade {
+      animation: snip 0.5s ease-in-out infinite alternate;
+    }
+
+    .blade + .blade {
+      animation-name: snip-back;
+    }
+  }
+
+  @keyframes cut {
+    from {
+      left: -1rem;
+    }
+    to {
+      left: calc(100% - 5.5rem);
+    }
+  }
+
+  @keyframes snip {
+    to {
+      rotate: -10deg;
+    }
+  }
+
+  @keyframes snip-back {
+    to {
+      rotate: 10deg;
+    }
+  }
+
+  .pane {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2rem clamp(2rem, 6vw, 5rem);
+    align-items: center;
+    margin-top: 2rem;
+  }
+
+  ol {
+    display: grid;
+    gap: 1rem;
+    counter-reset: step;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 2.25rem 1fr;
+    max-width: 56ch;
+    counter-increment: step;
+  }
+
+  li::before {
+    content: counter(step);
+    color: var(--tomato);
+    font: 900 2.75rem/0.75 var(--sign);
+  }
+
+  .source {
+    display: grid;
+    gap: 1rem;
+    max-width: 62ch;
+  }
+
+  pre {
+    padding: 1rem 1.25rem;
+    border-radius: 8px;
+    background: var(--ink);
+    color: var(--cream);
+    overflow-x: auto;
+  }
+
+  @media (max-width: 60rem) {
+    .pane {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pane > :global([data-slot="button"]) {
+      justify-self: start;
+    }
+  }
+</style>
