@@ -12,6 +12,11 @@ on:
       # The popup demo embeds these.
       - "public/icons/**"
       - ".github/workflows/pages.yml"
+  # The download links are read at build time. A release made with GITHUB_TOKEN
+  # fires no `release` event, so follow the workflow that makes it.
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch:
 
 # Never cancel a deploy mid-flight; let the newest queued one win.
@@ -48,6 +53,8 @@ jobs:
 
       - run: npm run build
         working-directory: sites
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
       - uses: actions/configure-pages@v6
 

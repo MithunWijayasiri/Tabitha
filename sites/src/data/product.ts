@@ -1,12 +1,27 @@
 export const repo = "https://github.com/MithunWijayasiri/Tabitha";
 
-// The newest published GitHub release, not the version in package.json: the
-// download links 404 until a release with these files exists.
-export const version = "0.1.0";
+// Read at build time, so the links follow GitHub releases without an edit here.
+// "latest" skips pre-releases. The token avoids CI's shared anonymous rate limit.
+const token = process.env.GITHUB_TOKEN;
+const response = await fetch(
+  "https://api.github.com/repos/MithunWijayasiri/Tabitha/releases/latest",
+  { headers: token ? { authorization: `Bearer ${token}` } : {} },
+);
 
-const asset = (file: string) => `${repo}/releases/download/v${version}/${file}`;
+if (!response.ok) throw new Error(`Latest release: HTTP ${response.status}`);
+
+const { assets } = (await response.json()) as {
+  assets: { browser_download_url: string }[];
+};
+
+const asset = (file: RegExp) => {
+  const found = assets.find((a) => file.test(a.browser_download_url));
+  if (!found) throw new Error(`Latest release has no file matching ${file}`);
+
+  return found.browser_download_url;
+};
 
 export const downloads = {
-  chromium: asset(`tabitha-chrome-v${version}.zip`),
-  firefox: asset(`tabitha-firefox-v${version}.xpi`),
+  chromium: asset(/tabitha-chrome-[^/]*\.zip$/),
+  firefox: asset(/tabitha-firefox-[^/]*\.xpi$/),
 };
