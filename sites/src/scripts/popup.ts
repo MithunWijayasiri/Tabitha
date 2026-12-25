@@ -165,7 +165,11 @@ function retag() {
   render();
 }
 
+let opener: HTMLElement | undefined;
+
 function togglePalette(open = palette.hidden) {
+  if (open) opener = document.activeElement as HTMLElement;
+
   palette.hidden = !open;
 
   // The palette covers the rest of the popup, so focus must not reach it.
@@ -174,7 +178,13 @@ function togglePalette(open = palette.hidden) {
   ))
     part.inert = !palette.hidden;
 
-  if (!open) return paletteInput.blur();
+  if (!open) {
+    paletteInput.blur();
+    opener?.focus({ preventScroll: true });
+    opener = undefined;
+
+    return;
+  }
 
   paletteInput.value = "";
   listCommands();
@@ -301,8 +311,9 @@ for (const key of section.querySelectorAll<HTMLElement>("[data-command]"))
 const inView = watchInView(section, (visible) => {
   if (visible) return;
 
-  search.blur();
+  // Closing the palette can hand focus back to the search box, so blur that last.
   togglePalette(false);
+  search.blur();
 });
 
 addEventListener("keydown", (ev) => {
