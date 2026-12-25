@@ -90,7 +90,7 @@ export function renderList(view: View) {
     <li class="row" data-id="${session.id}" ${session.id === selected ? "data-selected" : ""} style="--band: ${tags[session.tag ?? ""]?.bg ?? "hsl(var(--line))"}">
       ${
         session.id === renaming
-          ? `<form data-rename><input value="${escape(session.title)}" aria-label="Session name" /></form>`
+          ? `<form data-rename><input data-key="pick-${session.id}" value="${escape(session.title)}" aria-label="Session name" /></form>`
           : `<button type="button" class="pick" data-key="pick-${session.id}" data-pick="${session.id}" aria-pressed="${session.id === selected}">
         <strong>${highlight(session.title, query)}</strong>
         ${facts(plural(session.windows.length, "window"), plural(tabCount(session), "tab"), session.ago, session.tag?.toUpperCase())}

@@ -179,8 +179,13 @@ function togglePalette(open = palette.hidden) {
     part.inert = !palette.hidden;
 
   if (!open) {
+    const key = opener?.dataset.key;
+
+    // A render can have replaced the opener, so look it up again by its key.
+    const target = key ? find(`[data-key="${key}"]`) : opener;
+
     paletteInput.blur();
-    opener?.focus({ preventScroll: true });
+    target?.focus({ preventScroll: true });
     opener = undefined;
 
     return;
