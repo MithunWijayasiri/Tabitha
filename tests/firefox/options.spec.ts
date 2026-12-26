@@ -1,5 +1,12 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
+import lz from "lz-string";
 import { By } from "selenium-webdriver";
 import {
   dialogButton,
@@ -131,6 +138,64 @@ for (const { extension, compressed } of [
       .toEqual(["Alpha"]);
   });
 }
+
+test("shows favicons from old and new backups", async ({ app }, testInfo) => {
+  const icon = (color: string) =>
+    `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><rect width='16' height='16' fill='${color}'/></svg>`;
+
+  const tab = (id: number, name: string, favIconUrl: string) => ({
+    id,
+    title: name,
+    url: app.server.url(name),
+    favIconUrl,
+    active: false,
+  });
+
+  const file = testInfo.outputPath("icons.tab.json");
+
+  writeFileSync(
+    file,
+    JSON.stringify({
+      tabitha: 1,
+      sessions: [
+        {
+          id: "00000000-0000-4000-8000-000000000001",
+          title: "Icons",
+          dateSaved: 1,
+          windowsNumber: 1,
+          tabsNumber: 2,
+          windows: [
+            {
+              id: 1,
+              tabs: [
+                // Compressed is how v0.2.0 and earlier stored icons.
+                tab(1, "Old", lz.compress(icon("red"))),
+                tab(2, "New", icon("blue")),
+              ],
+            },
+          ],
+        },
+      ],
+    }),
+  );
+
+  await app.openExtension(`${OPTIONS}#backup`);
+  await app.driver.findElement(fileInput).sendKeys(file);
+  await expect
+    .poll(async () => (await app.texts('[role="status"]')).join())
+    .toContain("Imported 1, skipped 0");
+
+  await app.openExtension(FULL_VIEW);
+  await app.click(By.xpath('//li//button[h2[.="Icons"]]'));
+  await expect
+    .poll(() => app.texts('li a[target="_blank"]'))
+    .toEqual(["Old", "New"]);
+  expect(
+    await app.run(
+      'return [...document.querySelectorAll("li img")].map((img) => img.getAttribute("src"))',
+    ),
+  ).toEqual([icon("red"), icon("blue")]);
+});
 
 test("the autosave alarm saves an Autosave session", async ({ app }) => {
   await app.openPages("Alpha");

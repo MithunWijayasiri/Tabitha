@@ -5,7 +5,6 @@ import type {
   CompressOptions,
 } from "@/core/types";
 import browser from "webextension-polyfill";
-import { compress as compressLZ } from "lz-string";
 import { baseUrl, compressOptions, tabAttr } from "@/core/constants/shared";
 import { compress } from "@utils/compress";
 import { decodeDiscardedUrl, isDiscardedUrl } from "@/core/utils/discardedUrl";
@@ -28,12 +27,8 @@ export async function getTabs(
 
     tabs.push(tab);
 
-    if (tab.favIconUrl) {
-      if (compress)
-        tab.favIconUrl = await compress.icon(tab.favIconUrl, options);
-
-      tab.favIconUrl = compressLZ(tab.favIconUrl);
-    }
+    if (compress && tab.favIconUrl)
+      tab.favIconUrl = await compress.icon(tab.favIconUrl, options);
 
     for (const prop in tab) {
       if (!tabAttr.includes(prop)) delete tab[prop as keyof BrowserTab];
