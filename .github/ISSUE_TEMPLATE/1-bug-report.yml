@@ -3,14 +3,6 @@ description: Something in the extension doesn't work (saving, restoring, backups
 title: "[Bug]: "
 labels: ["bug"]
 body:
-  - type: checkboxes
-    id: latest
-    attributes:
-      label: Version check
-      description: This may already be fixed. See the [latest release](https://github.com/MithunWijayasiri/Tabitha/releases/latest).
-      options:
-        - label: I'm using the latest version of Tabitha
-          required: true
   - type: textarea
     id: steps
     attributes:
