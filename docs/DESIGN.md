@@ -17,7 +17,7 @@ typography:
 
 ## Idea
 
-1950s printed advertising: enamel shop signs, posters, magazine coupons. README banner (`assets/github-banner.png`) uses the same look: 1680x760 PNG shown at 840 wide (GitHub README column), transparent outside the frame → must work on light and dark GitHub.
+1950s printed advertising: enamel shop signs, posters, magazine coupons. README banner (`.github/assets/github-banner.png`) uses the same look: 1680x760 PNG shown at 840 wide (GitHub README column), transparent outside the frame → must work on light and dark GitHub.
 
 - Old outside, modern inside: page = advertisement, popup demo = real current extension UI. Never make the popup look old.
 - "Retro" means print and signage. Nothing from old computers: no OS windows, pixel fonts, bevels, title bars.

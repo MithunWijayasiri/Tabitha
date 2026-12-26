@@ -38,8 +38,8 @@ jobs:
           while IFS= read -r file; do
             case "$file" in
               # Neither suite reads these. `*` also matches `/`.
-              sites/* | docs/* | assets/* | .claude/* | *.md | LICENSE | .gitattributes | .gitignore | codecov.yml) ;;
-              .github/ISSUE_TEMPLATE/* | .github/dependabot.yml | .github/workflows/pages.yml | .github/workflows/release.yml) ;;
+              sites/* | docs/* | .claude/* | *.md | LICENSE | .gitattributes | .gitignore) ;;
+              .github/assets/* | .github/ISSUE_TEMPLATE/* | .github/codecov.yml | .github/dependabot.yml | .github/workflows/pages.yml | .github/workflows/release.yml) ;;
               tests/chrome/*) chrome=true ;;
               tests/firefox/*) firefox=true ;;
               # Unlisted paths run both.
