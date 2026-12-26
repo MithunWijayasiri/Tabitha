@@ -27,7 +27,7 @@
     "svelte-check": "^4.7.6",
     "terser": "^5.50.0",
     "tsx": "^4.23.12",
-    "typescript": "^5.9.3",
+    "typescript": "^7.1.2",
     "typescript-eslint": "^8.67.0",
     "unocss": "^66.7.5",
     "vite": "^8.2.1",
