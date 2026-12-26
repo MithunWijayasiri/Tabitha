@@ -1,31 +1,13 @@
 import { pageUrl } from "@/core/utils/extension";
+import type { DiscardedParams } from "./decodeDiscardedUrl";
 
-export interface DiscardedParams {
-  url: string;
-  title?: string;
-  icon?: string;
-}
+export { decodeDiscardedUrl, type DiscardedParams } from "./decodeDiscardedUrl";
 
 export function encodeDiscardedUrl({ url, title, icon }: DiscardedParams) {
   const params = new URLSearchParams({ url });
   if (title) params.set("title", title);
   if (icon) params.set("icon", icon);
   return pageUrl("discarded", `?${params}`);
-}
-
-export function decodeDiscardedUrl(href: string): DiscardedParams | undefined {
-  try {
-    const params = new URLSearchParams(new URL(href).search);
-    const url = params.get("url");
-    if (!url) return undefined;
-    return {
-      url,
-      title: params.get("title") ?? undefined,
-      icon: params.get("icon") ?? undefined,
-    };
-  } catch {
-    return undefined;
-  }
 }
 
 export function isDiscardedUrl(href: string) {

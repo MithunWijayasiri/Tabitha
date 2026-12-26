@@ -1,4 +1,4 @@
-import { decodeDiscardedUrl } from "@/core/utils/discardedUrl";
+import { decodeDiscardedUrl } from "@/core/utils/decodeDiscardedUrl";
 
 const params = decodeDiscardedUrl(location.href);
 
