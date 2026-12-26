@@ -63,6 +63,8 @@
         src={favIconUrl}
         alt=""
         role="presentation"
+        loading="lazy"
+        decoding="async"
       />
     {:else}
       <IconButton

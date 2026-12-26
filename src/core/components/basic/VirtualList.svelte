@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { afterUpdate } from "svelte";
+  import { afterUpdate, onDestroy } from "svelte";
   import { createViewportCalculator } from "@utils/viewport";
   import { getScrollbarPadding } from "@utils/scrollbar";
 
   export { className as class };
   let className: string = "";
 
-  type T = $$Generic;
+  type T = $$Generic<{ id: string | number }>;
 
   export let items: T[];
 
@@ -31,7 +31,7 @@
   let viewport = { start: 0, end: 0, paddingTop: 0, paddingBottom: 0 };
 
   let divEl: HTMLDivElement;
-  let timeout: NodeJS.Timeout;
+  let frame: number | undefined;
 
   const getViewport = createViewportCalculator();
 
@@ -59,10 +59,17 @@
   });
 
   function handleScroll() {
-    if (timeout) clearTimeout(timeout);
+    if (frame !== undefined) return;
 
-    timeout = setTimeout(computeViewport, 5);
+    frame = requestAnimationFrame(() => {
+      frame = undefined;
+      computeViewport();
+    });
   }
+
+  onDestroy(() => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+  });
 </script>
 
 {#if items && items.length}
@@ -77,7 +84,7 @@
       style:padding-bottom="{viewport.paddingBottom}px"
     >
       <!-- Sliced: `end` lags one update behind a shrinking list. -->
-      {#each items.slice(start, end) as item, i (i)}
+      {#each items.slice(start, end) as item (item.id)}
         <slot {item} />
       {/each}
     </ul>
