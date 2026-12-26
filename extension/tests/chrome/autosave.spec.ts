@@ -42,7 +42,7 @@ const reschedule = (page: Page) =>
 
 test("autosaves when the alarm fires", async ({ view, openTabs, openView }) => {
   await openTabs("Alpha", "Beta");
-  await openView(OPTIONS);
+  await openView(`${OPTIONS}#saving`);
 
   // The description sits in the switch's label: the title alone also names the section.
   const toggle = view.getByText("Saves all open windows in the background.");
@@ -65,7 +65,7 @@ test("autosaves when the alarm fires", async ({ view, openTabs, openView }) => {
     view.getByRole("button", { name: "Save", exact: true }),
   ).toBeEnabled();
 
-  await openView(OPTIONS);
+  await openView(`${OPTIONS}#saving`);
   await toggle.click();
 
   await expect.poll(() => alarmPeriod(view)).toBeNull();

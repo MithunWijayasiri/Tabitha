@@ -3,10 +3,7 @@
   import { keymap } from "@/core/constants";
 </script>
 
-<Section
-  title="Keyboard shortcuts"
-  description="These work whenever the panel or the full view has focus and you are not typing in a field."
->
+<Section>
   {#each keymap as binding (binding.code)}
     <Shortcut keybind={binding.keys} action={binding.action} />
   {/each}

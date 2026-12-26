@@ -209,7 +209,7 @@ export class App {
     );
   }
 
-  /** Turns autosave on; call from the options page. */
+  /** Turns autosave on; call from the Saving options page. */
   async enableAutosave() {
     await this.click(switchLabel("Autosave"));
     // The background replaces the alarm when it schedules: a one-shot fired before that is lost.

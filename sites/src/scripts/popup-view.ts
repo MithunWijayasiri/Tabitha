@@ -87,7 +87,7 @@ export function renderList(view: View) {
   const rows = visible(view);
 
   const row = (session: Session) => `
-    <li class="row" data-id="${session.id}" ${session.id === selected ? "data-selected" : ""} style="--band: ${tags[session.tag ?? ""]?.bg ?? "hsl(var(--line))"}">
+    <li class="row" data-id="${session.id}" ${session.id === selected ? "data-selected" : ""} style="--band: ${session.tag ? `hsl(${tags[session.tag]} var(--tag-band))` : "hsl(var(--line))"}">
       ${
         session.id === renaming
           ? `<form data-rename><input data-key="pick-${session.id}" value="${escape(session.title)}" aria-label="Session name" /></form>`
@@ -124,7 +124,6 @@ export function renderPane(view: View) {
   const found = session.windows
     .flat()
     .filter(([title]) => matches(title, query));
-  const tag = session.tag && tags[session.tag];
 
   const window = (tabs: Tab[], index: number) => {
     const shown = tabs.filter(([title]) => matches(title, query));
@@ -167,8 +166,8 @@ export function renderPane(view: View) {
         query
           ? `<b>${found.length} of ${plural(tabCount(session), "tab")} match</b>`
           : plural(tabCount(session), "tab"),
-        tag &&
-          `<em style="background: ${tag.bg}; color: ${tag.text}">${session.tag}</em>`,
+        session.tag &&
+          `<em style="--tag-hue: ${tags[session.tag]}">${session.tag}</em>`,
       )}
     </div>
     ${found.length ? `<ul class="windows" tabindex="0" aria-label="Windows and tabs">${session.windows.map(window).join("")}</ul>` : `<p class="empty">No tab in this session matches “${escape(query)}”.</p>`}`;

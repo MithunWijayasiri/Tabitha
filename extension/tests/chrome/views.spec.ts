@@ -66,39 +66,33 @@ test("options pages are routed by the hash", async ({
   const heading = view.getByRole("heading", { level: 2 }).first();
   const link = (name: string) => view.getByRole("link", { name, exact: true });
 
-  await expect(heading).toHaveText("Interface");
+  await expect(heading).toHaveText("General");
   await expect(link("General")).toHaveAttribute("aria-current", "page");
 
-  for (const [name, hash, title] of [
-    ["Appearance", "appearance", "Appearance"],
-    ["Backup", "backup", "Backup"],
-    ["Shortcuts", "keyboard-shortcuts", "Keyboard shortcuts"],
-    ["About", "about", "About"],
-    ["General", "general", "Interface"],
+  for (const [name, hash] of [
+    ["Saving", "saving"],
+    ["Appearance", "appearance"],
+    ["Tags", "tags"],
+    ["Backup & reset", "backup"],
+    ["Shortcuts", "keyboard-shortcuts"],
+    ["About", "about"],
+    ["General", "general"],
   ] as const) {
     await link(name).click();
 
     await expect(view).toHaveURL(extensionUrl(`${OPTIONS}#${hash}`));
-    await expect(heading).toHaveText(title);
+    await expect(heading).toHaveText(name);
     await expect(link(name)).toHaveAttribute("aria-current", "page");
   }
 
   await openView(`${OPTIONS}#backup`);
   await view.reload();
 
-  await expect(heading).toHaveText("Backup");
-
-  // The retired tags route lands on the page that took them over.
-  await openView(OPTIONS);
-  await openView(`${OPTIONS}#tags`);
-  await view.reload();
-
-  await expect(view).toHaveURL(extensionUrl(`${OPTIONS}#appearance`));
-  await expect(heading).toHaveText("Appearance");
+  await expect(heading).toHaveText("Backup & reset");
 });
 
 test("settings persist across a reload", async ({ view, openView }) => {
-  await openView(OPTIONS);
+  await openView(`${OPTIONS}#saving`);
 
   const skipPrompt = view.getByRole("switch", {
     name: "Skip the name prompt when saving",
@@ -135,7 +129,7 @@ test("an unknown options route shows the general page", async ({
   await openView(`${OPTIONS}#nonsense`);
 
   await expect(view.getByRole("heading", { level: 2 }).first()).toHaveText(
-    "Interface",
+    "General",
   );
 });
 
@@ -153,17 +147,14 @@ test("back returns to the general page after opening a tab", async ({
 
   await view.goBack();
   await expect(view).toHaveURL(extensionUrl(OPTIONS));
-
-  // Product bug: going back to the address without a hash leaves the old page up.
-  test.fail();
-  await expect(heading).toHaveText("Interface");
+  await expect(heading).toHaveText("General");
 });
 
 test("URL filter input that matches no pattern is not stored", async ({
   view,
   openView,
 }) => {
-  await openView(OPTIONS);
+  await openView(`${OPTIONS}#saving`);
 
   const filter = view.getByRole("textbox", {
     name: /Only save matching addresses/,
@@ -203,7 +194,7 @@ test("URL filter box still shows the stored patterns after a reload", async ({
   view,
   openView,
 }) => {
-  await openView(OPTIONS);
+  await openView(`${OPTIONS}#saving`);
 
   const filter = view.getByRole("textbox", {
     name: /Only save matching addresses/,
@@ -230,7 +221,7 @@ test("URL filter still applies to saves after a reload", async ({
   openView,
 }) => {
   await openTabs("Alpha", "Beta");
-  await openView(OPTIONS);
+  await openView(`${OPTIONS}#saving`);
 
   const pattern = "http://127.0.0.1/Alpha";
   const filter = view.getByRole("textbox", {
@@ -265,7 +256,7 @@ test("out-of-range autosave numbers are clamped", async ({
   view,
   openView,
 }) => {
-  await openView(OPTIONS);
+  await openView(`${OPTIONS}#saving`);
   await changeSettings(view, { autoSave: true, autoSaveReplace: false });
 
   const every = view.getByRole("spinbutton", { name: /Save every/ });
@@ -287,4 +278,151 @@ test("out-of-range autosave numbers are clamped", async ({
 
   await expect(every).toHaveValue("1440");
   await expect(keep).toHaveValue("15");
+});
+
+test("each new tag gets its own colour, adjusted to the theme", async ({
+  view,
+  openView,
+}) => {
+  await openView(`${OPTIONS}#tags`);
+
+  const name = view.getByRole("textbox", { name: "New tag name" });
+  const add = view.getByRole("button", { name: "Add tag" });
+  const colors = () =>
+    view.locator("main .tag-color").evaluateAll((tags) =>
+      tags.map((tag) => {
+        const { backgroundColor, color } = getComputedStyle(tag);
+
+        return `${color} on ${backgroundColor}`;
+      }),
+    );
+  const stored = () =>
+    view.evaluate(
+      async () =>
+        (await chrome.storage.local.get("tabitha.tags"))["tabitha.tags"],
+    );
+
+  await expect(add).toBeDisabled();
+
+  for (const tag of ["Work", "Home"]) {
+    await name.fill(tag);
+    await add.click();
+    await expect(name).toHaveValue("");
+  }
+
+  await expect(view.locator('main input[type="color"]')).toHaveCount(0);
+
+  const before = await colors();
+
+  expect(new Set(before).size).toBe(2);
+
+  await view.getByRole("button", { name: /theme$/ }).click();
+  await expect
+    .poll(async () =>
+      (await colors()).filter((color) => before.includes(color)),
+    )
+    .toEqual([]);
+  expect(new Set(await colors()).size).toBe(2);
+
+  // A name already in use is refused and keeps its colour.
+  const tags = await stored();
+
+  await name.fill("Work");
+  await add.click();
+  await expect(view.getByRole("alert")).toContainText("already exists");
+  expect(await stored()).toEqual(tags);
+});
+
+// Chromium only: Firefox's storage.local drops a "__proto__" key.
+test("a tag renamed to __proto__ stays listed", async ({ view, openView }) => {
+  await openView(`${OPTIONS}#tags`);
+
+  const name = view.getByRole("textbox", { name: "Tag name", exact: true });
+
+  await view.getByRole("textbox", { name: "New tag name" }).fill("Work");
+  await view.getByRole("button", { name: "Add tag" }).click();
+  await name.fill("__proto__");
+  await view.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    view.getByRole("button", { name: "Save", exact: true }),
+  ).toHaveCount(0);
+
+  await view.reload();
+  await expect(name).toHaveValue("__proto__");
+});
+
+test("accent swatches all differ, and Default undoes a pick", async ({
+  view,
+  openView,
+}) => {
+  await openView(`${OPTIONS}#appearance`);
+
+  const swatches = view.getByRole("button", { name: /accent colour$/ });
+  const colors = await swatches.evaluateAll((buttons) =>
+    buttons.map((button) => getComputedStyle(button).backgroundColor),
+  );
+  const accent = () =>
+    view.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--accent"),
+    );
+  const initial = await accent();
+
+  expect(colors.length).toBeGreaterThan(1);
+  expect(new Set(colors).size).toBe(colors.length);
+
+  const purple = view.getByRole("button", { name: "Use purple accent colour" });
+
+  await purple.click();
+  await expect(purple).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(accent).not.toBe(initial);
+
+  await view.getByRole("button", { name: "Use default accent colour" }).click();
+  await expect(purple).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(accent).toBe(initial);
+});
+
+test("a # code sets a custom accent, anything else is refused", async ({
+  view,
+  openView,
+}) => {
+  await openView(`${OPTIONS}#appearance`);
+
+  const code = view.getByRole("textbox", { name: "Custom colour code" });
+  const stored = () =>
+    view.evaluate(
+      async () =>
+        (await chrome.storage.local.get("tabitha.accentColor"))[
+          "tabitha.accentColor"
+        ] ?? null,
+    );
+  const enter = async (value: string) => {
+    await code.fill(value);
+    await code.press("Enter");
+  };
+
+  await enter("#12zz9f");
+  await expect(view.getByRole("alert")).toContainText("Enter a colour code");
+  await expect(code).toHaveValue("");
+  expect(await stored()).toBeNull();
+
+  // The # is optional.
+  await enter("12AB9F");
+  await expect(code).toHaveValue("#12ab9f");
+  await expect.poll(stored).toBe("#12ab9f");
+
+  // Too long is refused as well, not cut to a code that fits.
+  for (const refused of ["#fff", "#3c79be80"]) {
+    await enter(refused);
+    await expect(code).toHaveValue("#12ab9f");
+    expect(await stored()).toBe("#12ab9f");
+  }
+
+  await view.reload();
+  await expect(code).toHaveValue("#12ab9f");
+
+  await enter("");
+  await expect.poll(stored).toBe("");
+  await expect(
+    view.getByRole("button", { name: "Use default accent colour" }),
+  ).toHaveAttribute("aria-pressed", "true");
 });

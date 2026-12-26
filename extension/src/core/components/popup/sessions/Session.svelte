@@ -29,9 +29,18 @@
 
   $: isSelected = $selected?.id === session.id;
 
-  $: band = session?.tag
-    ? ($settings.tags[session.tag]?.bgColor ?? "hsl(var(--accent))")
-    : "hsl(var(--line))";
+  // Imported tags can be missing from the settings, and "constructor" is a valid one.
+  $: hue =
+    session?.tag && Object.hasOwn($settings.tags, session.tag)
+      ? $settings.tags[session.tag]
+      : undefined;
+
+  $: band =
+    hue !== undefined
+      ? `hsl(${hue} var(--tag-band))`
+      : session?.tag
+        ? "hsl(var(--accent))"
+        : "hsl(var(--line))";
 
   async function openSession() {
     const full = await sessionStore.hydrate(session);

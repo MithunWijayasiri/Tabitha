@@ -11,6 +11,7 @@ import { log } from "@/core/utils/log";
 import { formatTimestamp } from "@/core/utils/formatTimestamp";
 import { saveSession } from "@/core/utils/saveSession";
 import { createSerializer } from "@/core/utils/serialize";
+import { tagHue } from "@/core/utils/tagHue";
 import { autoSaveDefaults } from "@/core/constants/shared";
 import type { Settings } from "@/core/types";
 import { sendMessage, type Message } from "@/core/utils/messages";
@@ -83,8 +84,23 @@ browser.alarms.onAlarm.addListener((alarm) => {
   });
 });
 
+// Up to v0.2.1 a tag held hand-picked background and text colours instead of a hue.
+async function migrateTags() {
+  const stored: Record<string, unknown> = await getStorageItem("tags", {});
+  // No prototype: assigning "__proto__", a valid tag, would otherwise be lost.
+  const tags: Settings["tags"] = Object.create(null);
+
+  for (const [name, value] of Object.entries(stored))
+    tags[name] = typeof value === "number" ? value : tagHue(tags, name);
+
+  await setStorage({ tags });
+}
+
 browser.runtime.onInstalled.addListener((details) => {
-  if (details.reason === "update") setStorage({ updated: true });
+  if (details.reason === "update") {
+    setStorage({ updated: true });
+    migrateTags();
+  }
 
   const contexts: browser.Menus.ContextType[] = ["page", "action"];
 

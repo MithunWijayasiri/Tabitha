@@ -1,37 +1,29 @@
 <script lang="ts">
   import { createEventDispatcher } from "svelte";
-  import { Modal, ColorInput, Tag } from "@/core/components";
+  import { Modal, Tag } from "@/core/components";
   import { settings } from "@/core/state";
-  import { addTag } from "@/core/utils";
-  import { defaultTagStyle } from "@/core/constants";
+  import { addTag, tagHue } from "@/core/utils";
 
   export let open = false;
   /** Tag of the session being edited; preselected and removable. */
   export let current: string | undefined = undefined;
 
   let selectVal = "createANewTag";
+  let newName = "";
 
   $: if (open) preselect();
 
   // A function so only `open` re-runs it: a settings change must not undo the user's pick.
   function preselect() {
-    selectVal = current && $settings.tags[current] ? current : "createANewTag";
+    selectVal =
+      current && Object.hasOwn($settings.tags, current)
+        ? current
+        : "createANewTag";
+    newName = "";
   }
 
-  let tag = { name: "", ...defaultTagStyle };
-
-  $: tag =
-    !open || selectVal === "createANewTag"
-      ? { name: "", ...defaultTagStyle }
-      : {
-          name: selectVal,
-          bgColor:
-            $settings.tags[selectVal]?.bgColor ?? defaultTagStyle.bgColor,
-          textColor:
-            $settings.tags[selectVal]?.textColor ?? defaultTagStyle.textColor,
-        };
-
   $: creating = selectVal === "createANewTag";
+  $: name = creating ? newName.trim() : selectVal;
 
   const dispatch = createEventDispatcher<{ tagSubmit: string | undefined }>();
 </script>
@@ -40,9 +32,8 @@
   <svelte:fragment slot="header">
     {current ? "Change tag" : "Add a tag"}
     <Tag
-      name={tag.name || "tag"}
-      bgColor={tag.bgColor}
-      textColor={tag.textColor}
+      name={name || "tag"}
+      hue={tagHue($settings.tags, name)}
       class="ml-2 align-middle"
     />
   </svelte:fragment>
@@ -51,16 +42,11 @@
     slot="content"
     class="flex flex-col gap-4"
     on:submit|preventDefault={() => {
-      if (creating) {
-        if (!tag.name.trim()) return;
+      if (!name) return;
 
-        addTag(tag.name, {
-          bgColor: tag.bgColor,
-          textColor: tag.textColor,
-        });
+      if (creating) addTag(name);
 
-        dispatch("tagSubmit", tag.name);
-      } else dispatch("tagSubmit", selectVal);
+      dispatch("tagSubmit", name);
 
       open = false;
     }}
@@ -101,22 +87,9 @@
           maxlength="15"
           placeholder="e.g. Personal"
           class="border-b-[1.5px] border-line bg-transparent px-1 pb-1.5 text-sm font-medium outline-none placeholder:font-normal placeholder:text-ink-faint focus:border-accent"
-          value={tag.name}
-          on:input={(event) => {
-            const value = event.currentTarget.value;
-
-            if (value.length > 15)
-              return (event.currentTarget.value = tag.name);
-
-            tag.name = value;
-          }}
+          bind:value={newName}
         />
       </label>
-
-      <div class="flex flex-col gap-4">
-        <ColorInput bind:color={tag.bgColor}>Background</ColorInput>
-        <ColorInput bind:color={tag.textColor}>Text</ColorInput>
-      </div>
     {/if}
 
     <div class="flex justify-end gap-3 border-t border-line pt-3">
@@ -135,7 +108,7 @@
 
       <button
         class="rounded bg-accent px-4 py-1.5 text-xs font-semibold text-accent-content hover:bg-accent-focus disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-faint"
-        disabled={creating && !tag.name.trim()}
+        disabled={!name}
       >
         Save
       </button>

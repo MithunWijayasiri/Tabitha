@@ -677,3 +677,87 @@ test("leaves pinned tabs out of a saved session", async ({
   await changeSettings(view, { excludePinned: false });
   await expect(links).toHaveText(["Beta", "Alpha"]);
 });
+
+test("a tag created on a session shows its colour in the list and the pane", async ({
+  view,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha");
+  await openView();
+  await expect(view.getByRole("link", { name: "Alpha" })).toBeVisible();
+  await view.getByRole("button", { name: "Save", exact: true }).click();
+
+  const row = sessionRows(view);
+  const dialog = view.getByRole("dialog");
+  const tags = () =>
+    view.evaluate(
+      async () =>
+        (await chrome.storage.local.get("tabitha.tags"))["tabitha.tags"],
+    );
+
+  await row.hover();
+  await row.getByRole("button", { name: "Add tag" }).click();
+  await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(dialog.locator('input[type="color"]')).toHaveCount(0);
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Work");
+  await dialog.getByRole("button", { name: "Save" }).click();
+
+  await expect(row).toContainText("Work");
+  await expect.poll(tags).toEqual({ Work: expect.any(Number) });
+
+  const created = await tags();
+  const pane = view.locator("p .tag-color");
+
+  await expect(pane).toHaveText("Work");
+  await expect(pane).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+
+  // Typing the name of an existing tag uses that tag instead of recolouring it.
+  await row.hover();
+  await row.getByRole("button", { name: "Change tag" }).click();
+  await dialog.getByRole("combobox").selectOption("New tag…");
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Work");
+  await dialog.getByRole("button", { name: "Save" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(row).toContainText("Work");
+  expect(await tags()).toEqual(created);
+});
+
+test("a session whose tag has no saved colour shows the accent", async ({
+  view,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha");
+  await openView();
+  await expect(view.getByRole("link", { name: "Alpha" })).toBeVisible();
+  await view.getByRole("button", { name: "Save", exact: true }).click();
+
+  const row = sessionRows(view);
+  const dialog = view.getByRole("dialog");
+
+  await row.hover();
+  await row.getByRole("button", { name: "Add tag" }).click();
+  // Also the name of a property every object inherits.
+  await dialog.getByRole("textbox", { name: "Name" }).fill("constructor");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(row).toContainText("constructor");
+
+  // As after importing a backup: its tags are not added to the settings.
+  await changeSettings(view, { tags: {} });
+  await expect(row).toContainText("constructor");
+
+  const accent = await view.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("i"));
+
+    probe.style.color = "hsl(var(--accent))";
+
+    return getComputedStyle(probe).color;
+  });
+
+  await expect(row.locator("span").first()).toHaveCSS(
+    "background-color",
+    accent,
+  );
+});

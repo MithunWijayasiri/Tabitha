@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { deriveAccentTokens, nextTheme, resolveTheme } from "./theme";
+import {
+  accentPresets,
+  deriveAccentTokens,
+  nextTheme,
+  resolveTheme,
+} from "./theme";
 
 function luminance(triplet: string) {
   const [h, s, l] = triplet.replace(/%/g, "").split(" ").map(Number) as [
@@ -70,7 +75,7 @@ describe("deriveAccentTokens", () => {
   });
 
   it("keeps accent text at 4.5:1 or above for every preset", () => {
-    for (const hex of ["#cf4630", "#e11d48", "#2563eb", "#b8801e"]) {
+    for (const { value: hex } of accentPresets) {
       const tokens = deriveAccentTokens(hex, "light")!;
 
       expect(
@@ -86,18 +91,7 @@ describe("deriveAccentTokens", () => {
   });
 
   it("moves the hover background away from the content text", () => {
-    const presets = [
-      "#cf4630",
-      "#b8801e",
-      "#2563eb",
-      "#4f46e5",
-      "#7c3aed",
-      "#e11d48",
-      "#0d9488",
-      "#52525b",
-    ];
-
-    for (const hex of presets) {
+    for (const { value: hex } of accentPresets) {
       for (const mode of ["light", "dark"] as const) {
         const tokens = deriveAccentTokens(hex, mode)!;
         const base = contrast(tokens.accentContent, tokens.accent);

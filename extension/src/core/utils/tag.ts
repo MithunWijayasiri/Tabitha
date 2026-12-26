@@ -1,11 +1,9 @@
 import { get } from "svelte/store";
 import { settings } from "@/core/state";
-import type { TagStyle } from "@/core/types";
+import { tagHue } from "./tagHue";
 
-export function addTag(name: string, style: TagStyle) {
-  const tags = get(settings).tags;
+export function addTag(name: string) {
+  const { tags } = get(settings);
 
-  tags[name] = style;
-
-  settings.changeSetting("tags", tags);
+  settings.changeSetting("tags", { ...tags, [name]: tagHue(tags, name) });
 }

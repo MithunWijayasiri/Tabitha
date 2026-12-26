@@ -42,7 +42,7 @@ beforeEach(() => settings.init());
 
 describe("reset", () => {
   it("drops added tags", () => {
-    addTag("Work", { bgColor: "#000000", textColor: "#ffffff" });
+    addTag("Work");
 
     const onChanged = local.onChanged.addListener.mock.calls[0]![0];
 

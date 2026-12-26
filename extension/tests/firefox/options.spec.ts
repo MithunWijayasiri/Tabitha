@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 import lz from "lz-string";
-import { By } from "selenium-webdriver";
+import { By, Key } from "selenium-webdriver";
 import {
   dialogButton,
   expect,
@@ -38,37 +38,35 @@ test("a setting persists across a reload", async ({ app }) => {
 });
 
 test("the hash picks the options page", async ({ app }) => {
-  const headings = () => app.texts("main h2");
+  const headings = () => app.texts("main h2:not(dialog h2)");
   const hash = () => app.run<string>("return location.hash");
 
   await app.openExtension(OPTIONS);
-  await expect.poll(headings).toContain("Restoring sessions");
+  await expect.poll(headings).toEqual(["General"]);
 
-  for (const [link, route, heading] of [
-    ["Appearance", "#appearance", "Appearance"],
-    ["Backup", "#backup", "Backup"],
-    ["Shortcuts", "#keyboard-shortcuts", "Keyboard shortcuts"],
-    ["About", "#about", "About"],
+  for (const [link, route] of [
+    ["Saving", "#saving"],
+    ["Appearance", "#appearance"],
+    ["Tags", "#tags"],
+    ["Backup & reset", "#backup"],
+    ["Shortcuts", "#keyboard-shortcuts"],
+    ["About", "#about"],
   ]) {
-    await app.click(By.linkText(link!.toUpperCase()));
+    await app.click(By.linkText(link!));
     await expect.poll(hash).toBe(route);
-    await expect.poll(async () => (await headings())[0]).toBe(heading);
+    await expect.poll(headings).toEqual([link]);
   }
 
   await app.driver.navigate().back();
-  await expect
-    .poll(async () => (await headings())[0])
-    .toBe("Keyboard shortcuts");
+  await expect.poll(headings).toEqual(["Shortcuts"]);
 
   await app.driver.navigate().refresh();
-  await expect
-    .poll(async () => (await headings())[0])
-    .toBe("Keyboard shortcuts");
+  await expect.poll(headings).toEqual(["Shortcuts"]);
 
-  // Tags moved into Appearance.
-  await app.openExtension(`${OPTIONS}#tags`);
-  await expect.poll(hash).toBe("#appearance");
-  await expect.poll(headings).toEqual(["Appearance", "Tags"]);
+  // Back past the first link: the address has no hash again.
+  for (let step = 0; step < 5; step++) await app.driver.navigate().back();
+  await expect.poll(hash).toBe("");
+  await expect.poll(headings).toEqual(["General"]);
 });
 
 for (const { extension, compressed } of [
@@ -200,7 +198,7 @@ test("shows favicons from old and new backups", async ({ app }, testInfo) => {
 test("the autosave alarm saves an Autosave session", async ({ app }) => {
   await app.openPages("Alpha");
   const view = await app.openExtension(FULL_VIEW);
-  await app.openExtension(OPTIONS);
+  await app.openExtension(`${OPTIONS}#saving`);
   await app.enableAutosave();
 
   await app.fireAutosave();
@@ -221,7 +219,7 @@ test("Replace last keeps one autosave and leaves other sessions", async ({
   const page = await app.driver.getWindowHandle();
   const view = await app.openExtension(FULL_VIEW);
   await app.saveSession("Work");
-  const options = await app.openExtension(OPTIONS);
+  const options = await app.openExtension(`${OPTIONS}#saving`);
   await app.enableAutosave();
 
   await app.fireAutosave();
@@ -246,7 +244,7 @@ test("Keep several drops the oldest autosave at the limit", async ({ app }) => {
   await app.openPages("Alpha");
   const page = await app.driver.getWindowHandle();
   const view = await app.openExtension(FULL_VIEW);
-  const options = await app.openExtension(OPTIONS);
+  const options = await app.openExtension(`${OPTIONS}#saving`);
   await app.setSettings({ autoSaveReplace: false, autoSaveMaxSessions: 2 });
   await app.enableAutosave();
 
@@ -264,4 +262,126 @@ test("Keep several drops the oldest autosave at the limit", async ({ app }) => {
   await autosave([2, 1]);
   await app.addTab(page, "Gamma");
   await autosave([3, 2]);
+});
+
+test("each new tag gets its own colour, adjusted to the theme", async ({
+  app,
+}) => {
+  await app.openExtension(`${OPTIONS}#tags`);
+
+  const name = await app.find(By.css('input[aria-label="New tag name"]'));
+  const count = (css: string) =>
+    app.run<number>(
+      "return document.querySelectorAll(arguments[0]).length",
+      css,
+    );
+  const colors = () =>
+    app.run<string[]>(
+      `return [...document.querySelectorAll("main .tag-color")].map((tag) => {
+         const { backgroundColor, color } = getComputedStyle(tag);
+         return color + " on " + backgroundColor;
+       })`,
+    );
+
+  // Nothing typed: nothing added.
+  await name.sendKeys(Key.ENTER);
+  expect(await app.getSetting("tags")).toBeNull();
+
+  // Enter goes in a separate call: in one batch it lands before the button is enabled.
+  for (const tag of ["Work", "Home"]) {
+    await name.sendKeys(tag);
+    await name.sendKeys(Key.ENTER);
+    await expect.poll(() => name.getAttribute("value")).toBe("");
+  }
+
+  expect(await count('main input[type="color"]')).toBe(0);
+
+  const before = await colors();
+
+  expect(new Set(before).size).toBe(2);
+
+  await app.click(By.css("header button"));
+  await expect
+    .poll(async () =>
+      (await colors()).filter((color) => before.includes(color)),
+    )
+    .toEqual([]);
+  expect(new Set(await colors()).size).toBe(2);
+
+  // A name already in use is refused and keeps its colour.
+  const tags = await app.getSetting("tags");
+
+  await name.sendKeys("Work");
+  await name.sendKeys(Key.ENTER);
+  await expect
+    .poll(async () => (await app.texts('[role="alert"]')).join())
+    .toContain("already exists");
+  expect(await app.getSetting("tags")).toEqual(tags);
+});
+
+test("accent swatches all differ, and Default undoes a pick", async ({
+  app,
+}) => {
+  await app.openExtension(`${OPTIONS}#appearance`);
+
+  const swatch = (name: string) =>
+    By.css(`button[aria-label="Use ${name} accent colour"]`);
+  const accent = () =>
+    app.run<string>(
+      'return getComputedStyle(document.documentElement).getPropertyValue("--accent")',
+    );
+
+  await app.find(swatch("default"));
+
+  const initial = await accent();
+  const colors = await app.run<string[]>(
+    `return [...document.querySelectorAll('button[aria-label$="accent colour"]')]
+       .map((button) => getComputedStyle(button).backgroundColor)`,
+  );
+
+  expect(colors.length).toBeGreaterThan(1);
+  expect(new Set(colors).size).toBe(colors.length);
+
+  await app.click(swatch("purple"));
+  await expect.poll(accent).not.toBe(initial);
+
+  await app.click(swatch("default"));
+  await expect.poll(accent).toBe(initial);
+});
+
+test("a # code sets a custom accent, anything else is refused", async ({
+  app,
+}) => {
+  await app.openExtension(`${OPTIONS}#appearance`);
+
+  const code = await app.find(By.css('input[aria-label="Custom colour code"]'));
+  const value = () => code.getAttribute("value");
+  // Typed over the selection: clear() would commit an empty value first. Separate
+  // calls: in one, Control stays down and the text is not typed.
+  const enter = async (text: string) => {
+    await code.sendKeys(Key.chord(Key.CONTROL, "a"));
+    await code.sendKeys(text, Key.ENTER);
+  };
+
+  await enter("#12zz9f");
+  await expect
+    .poll(async () => (await app.texts('[role="alert"]')).join())
+    .toContain("Enter a colour code");
+  expect(await value()).toBe("");
+  expect(await app.getSetting("accentColor")).toBeNull();
+
+  // The # is optional.
+  await enter("12AB9F");
+  await expect.poll(value).toBe("#12ab9f");
+  await expect.poll(() => app.getSetting("accentColor")).toBe("#12ab9f");
+
+  // Too long is refused as well, not cut to a code that fits.
+  for (const refused of ["#fff", "#3c79be80"]) {
+    await enter(refused);
+    await expect.poll(value).toBe("#12ab9f");
+    expect(await app.getSetting("accentColor")).toBe("#12ab9f");
+  }
+
+  await enter(Key.BACK_SPACE);
+  await expect.poll(() => app.getSetting("accentColor")).toBe("");
 });

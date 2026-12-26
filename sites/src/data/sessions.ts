@@ -145,10 +145,11 @@ export const saved: Session[] = [
   },
 ];
 
-export const tags: Record<string, { bg: string; text: string }> = {
-  Home: { bg: "#b8801e", text: "#101a17" },
-  Work: { bg: "#2f6d8f", text: "#fbf6e9" },
-  Autosave: { bg: "#0e5d51", text: "#fbf6e9" },
+// Hue per tag, as the extension stores it. Popup.astro holds the tones.
+export const tags: Record<string, number> = {
+  Home: 28,
+  Work: 215,
+  Autosave: 150,
 };
 
 export const plural = (count: number, noun: string) =>

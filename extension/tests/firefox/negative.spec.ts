@@ -276,7 +276,7 @@ test("bad and repeated imports add nothing", async ({ app }, testInfo) => {
 });
 
 test("an invalid URL filter is not stored", async ({ app }) => {
-  await app.openExtension(OPTIONS);
+  await app.openExtension(`${OPTIONS}#saving`);
 
   const filter = await app.find(By.css('textarea[name="filter-list"]'));
   const value = () => filter.getAttribute("value");
@@ -299,7 +299,7 @@ test("an invalid URL filter is not stored", async ({ app }) => {
 /* Known product bug: the pattern passes handleFilterListChange, then `tabs.query` rejects it,
    so the current session reads as empty and nothing can be saved. */
 test("a filter pattern Firefox rejects is not stored", async ({ app }) => {
-  await app.openExtension(OPTIONS);
+  await app.openExtension(`${OPTIONS}#saving`);
 
   const filter = await app.find(By.css('textarea[name="filter-list"]'));
 
@@ -316,7 +316,7 @@ test("with autosave off the alarm saves nothing", async ({ app }) => {
   await app.openPages("Alpha");
   const page = await app.driver.getWindowHandle();
   const view = await app.openExtension(FULL_VIEW);
-  await app.openExtension(OPTIONS);
+  await app.openExtension(`${OPTIONS}#saving`);
   // Keeping several: a wrong save would otherwise be pruned by the later one.
   await app.setSettings({ autoSaveReplace: false });
 
@@ -337,7 +337,7 @@ test("unchanged tabs make no second autosave", async ({ app }) => {
   await app.openPages("Alpha");
   const page = await app.driver.getWindowHandle();
   const view = await app.openExtension(FULL_VIEW);
-  const options = await app.openExtension(OPTIONS);
+  const options = await app.openExtension(`${OPTIONS}#saving`);
   await app.setSettings({ autoSaveReplace: false });
   await app.enableAutosave();
 
