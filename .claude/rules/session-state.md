@@ -6,12 +6,20 @@ paths:
   - "extension/src/core/utils/serialize.ts"
   - "extension/src/core/utils/saveSession.ts"
   - "extension/src/core/utils/getSession.ts"
+  - "extension/src/core/utils/messages.ts"
   - "extension/src/background/**"
 ---
 
 # Session state
 
-Stores (`src/core/state/`) are IIFE singletons with a curated API, not raw writables. Mutate only through that API — `sessions.put()` logs an error when the id isn't in the store.
+Stores (`src/core/state/`) are IIFE singletons with a curated API, not raw writables. Mutate only through that API — `sessions.put()` logs an error when the id isn't in the store. New curated store or alias → add it to `unsettableStore` in `eslint.config.js`, which bans direct writes by name.
+
+## Cross-context sync
+
+Each context (background, popup, full view, options) has its own copy of the stores. Both channels required:
+
+- Settings → `storage.onChanged` (settings only; not `selectionId`).
+- Sessions and selection → delta messages via `sendMessage`. Every mutation message (not `selectionChanged`) drops a pending delete undo in open views → never broadcast a mutation without a change.
 
 ## Write queue
 
