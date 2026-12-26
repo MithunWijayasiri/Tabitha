@@ -3,7 +3,7 @@
   import type { BrowserTab, BrowserWindow } from "@/core/types";
   import { createEventDispatcher } from "svelte";
   import { slide } from "svelte/transition";
-  import { filterOptions, settings } from "@/core/state";
+  import { filterOptions, notification, settings } from "@/core/state";
   import { confirmRequest } from "@/core/commands";
   import { IconButton, TabItem } from "@/core/components";
   import { filterWindowTabs, tooltip, sendMessage } from "@/core/utils";
@@ -36,6 +36,28 @@
       confirmLabel: "Close window",
       run: () => browser.windows.remove(windowId),
     });
+  }
+
+  async function closeTab(tab: BrowserTab) {
+    // Captured now: closing the last tab removes this window from the list.
+    const closed = { ...window, tabs: [tab] };
+    const { index } = await browser.tabs.get(tab.id!);
+
+    await browser.tabs.remove(tab.id!);
+
+    notification.set({
+      type: "warning",
+      msg: "Tab closed",
+      duration: 7000,
+      action: { label: "Undo", run: () => reopenTab(closed, index) },
+    });
+  }
+
+  async function reopenTab(closed: BrowserWindow, index: number) {
+    if (await sendMessage({ message: "reopenTab", window: closed, index }))
+      notification.success("Tab restored");
+    else
+      notification.error("Undo failed", "The browser could not reopen the tab");
   }
 
   function openInNewWindow() {
@@ -99,7 +121,14 @@
     {#if !collapsed}
       <ul class="flex flex-col" transition:slide={{ duration: 180 }}>
         {#each visibleTabs as tab (tab.id ?? tab.index)}
-          <TabItem {tab} on:delete {current} />
+          <TabItem
+            {tab}
+            {current}
+            on:delete={() => {
+              if (current) closeTab(tab);
+              else dispatch("delete", tab);
+            }}
+          />
         {/each}
       </ul>
     {/if}

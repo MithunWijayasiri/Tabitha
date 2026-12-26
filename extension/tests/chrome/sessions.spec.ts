@@ -442,6 +442,64 @@ test("asks before closing a window from the current session", async ({
   expect(await windowUrls(view)).toHaveLength(1);
 });
 
+test("Undo reopens a tab closed from the current session", async ({
+  context,
+  view,
+  server,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha", "Beta", "Gamma");
+  await openView();
+  await openWindow(view, [server.url("Delta")]);
+  await view.bringToFront();
+
+  const links = view.getByRole("link");
+  const status = view.getByRole("status");
+  const undo = view.getByRole("button", { name: "Undo" });
+  const closeTab = async (name: string) => {
+    // last(): the window's list item contains the link too.
+    const row = view
+      .getByRole("listitem")
+      .filter({ has: view.getByRole("link", { name }) })
+      .last();
+
+    await row.hover();
+    await row.getByRole("button", { name: "Close tab" }).click();
+  };
+
+  await expect(links).toHaveText(["Alpha", "Beta", "Gamma", "Delta"]);
+  const before = await windowUrls(view);
+
+  await closeTab("Beta");
+  await expect(status).toContainText("Tab closed");
+  await expect(links).toHaveText(["Alpha", "Gamma", "Delta"]);
+  await undo.click();
+
+  await expect(status).toContainText("Tab restored");
+  await expect(links).toHaveText(["Alpha", "Beta", "Gamma", "Delta"]);
+  expect(await windowUrls(view)).toEqual(before);
+
+  // Its window closes with it.
+  await closeTab("Delta");
+  await expect(links).toHaveText(["Alpha", "Beta", "Gamma"]);
+  expect(await windowUrls(view)).toHaveLength(1);
+  await undo.click();
+
+  await expect(links).toHaveText(["Alpha", "Beta", "Gamma", "Delta"]);
+  await expect.poll(() => windowUrls(view)).toEqual(before);
+
+  await context.serviceWorkers()[0]!.evaluate(() => {
+    chrome.tabs.create = () => Promise.reject(new Error("refused"));
+  });
+  await closeTab("Beta");
+  await expect(links).toHaveText(["Alpha", "Gamma", "Delta"]);
+  await undo.click();
+
+  await expect(view.getByRole("alert")).toContainText("Undo failed");
+  await expect(links).toHaveText(["Alpha", "Gamma", "Delta"]);
+});
+
 test("refuses to save again while nothing changed", async ({
   view,
   openTabs,
