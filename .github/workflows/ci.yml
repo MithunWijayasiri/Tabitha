@@ -159,3 +159,5 @@ jobs:
 
       - name: Type-check and build
         run: npm run build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
