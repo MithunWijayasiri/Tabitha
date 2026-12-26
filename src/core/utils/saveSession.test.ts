@@ -115,8 +115,19 @@ describe("saveSession", () => {
       });
 
       expect(result.status).toBe("saved");
+      if (result.status !== "saved") return;
+
       expect(ports.notify).toHaveBeenCalledTimes(1);
+      expect(ports.notify).toHaveBeenCalledWith(result.session);
     }
+  });
+
+  it("announces the save before the guard write", async () => {
+    const ports = makePorts();
+
+    await createSaveSession(ports)({ source: "autosave", title: "Autosave" });
+
+    expect(ports.notify).toHaveBeenCalledBefore(vi.mocked(ports.setStorage));
   });
 
   it("fills id and dateSaved for a window-scoped save", async () => {

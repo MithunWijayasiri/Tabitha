@@ -19,7 +19,7 @@
   let resolveTitle: ((title?: string) => void) | undefined;
 
   let tagsShow = false;
-  // Snapshotted when the modal opens: a dbChanged broadcast can move the selection meanwhile.
+  // Snapshotted when the modal opens: a selectionChanged broadcast can move the selection meanwhile.
   let tagTarget: Pick<SessionSummary, "id" | "tag"> | undefined;
 
   $: visible = $filtered ?? [];

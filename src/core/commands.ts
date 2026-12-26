@@ -1,4 +1,4 @@
-import type { SessionSummary } from "@/core/types";
+import type { Session, SessionSummary } from "@/core/types";
 import { derived, get, writable } from "svelte/store";
 import { bindingFor, type CommandId } from "@constants/keymap";
 import { currentSession, notification, sessions, settings } from "@/core/state";
@@ -103,8 +103,6 @@ function build(available: Partial<CommandPorts>): Command[] {
   async function saveCurrent() {
     const current = get(currentSession);
 
-    if (!current) return;
-
     let title = formatTimestamp(Date.now());
 
     if (!get(settings).doNotAskForTitle && available.promptTitle) {
@@ -115,13 +113,15 @@ function build(available: Partial<CommandPorts>): Command[] {
       title = entered;
     }
 
-    const id = await sessions.add({ ...current, title });
+    const id = await sessions.add(
+      current ? { ...current, title } : ({ id: "current", title } as Session),
+    );
 
     if (id) available.reveal?.(id);
   }
 
   async function renameSelected() {
-    // Snapshotted: a dbChanged broadcast can move the selection while the modal is open.
+    // Snapshotted: a broadcast can move the selection while the modal is open.
     const target = get(selection);
 
     if (!available.promptTitle) return;
@@ -149,7 +149,7 @@ function build(available: Partial<CommandPorts>): Command[] {
   }
 
   function deleteSelected() {
-    // Snapshotted: a dbChanged broadcast can move the selection while the modal is open.
+    // Snapshotted: a broadcast can move the selection while the modal is open.
     const target = get(selection);
 
     if (!target || target.id === "current")

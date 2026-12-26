@@ -10,10 +10,14 @@ import { log } from "@/core/utils/log";
 
 export type Message =
   | {
-      message: "dbChanged";
-      sessions: SessionSummary[];
+      message: "sessionSaved";
+      session: SessionSummary;
       selectedId?: UUID | "current";
     }
+  | { message: "sessionUpdated"; session: SessionSummary }
+  | { message: "sessionsDeleted"; ids: UUID[] }
+  | { message: "selectionChanged"; selectedId: UUID | "current" }
+  | { message: "sessionsReload"; reselect?: boolean }
   | { message: "openWindow"; window: BrowserWindow; discarded?: boolean }
   | { message: "openTab"; tab: BrowserTab; discarded?: boolean }
   | { message: "restoreSession"; session: Session; discarded?: boolean }

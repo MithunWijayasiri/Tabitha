@@ -9,19 +9,6 @@ import {
   type RestoreIntoWindowResult,
 } from "./restoreIntoWindow";
 
-export async function openInCurrentWindow(
-  window: BrowserWindow,
-  discarded?: boolean,
-) {
-  if (!window.tabs?.length) return;
-
-  window.id = (await browser.windows.getCurrent()).id;
-
-  for (const tab of window.tabs) {
-    createTab(tab, window.id, discarded);
-  }
-}
-
 declare const chrome: {
   system: {
     display: {
@@ -110,18 +97,9 @@ export async function openInNewWindow(
   }
 }
 
-export async function openSession(
-  session: Session,
-  newWindow?: boolean,
-  discarded?: boolean,
-) {
+export async function openSession(session: Session, discarded?: boolean) {
   for (const window of session.windows) {
-    if (newWindow) {
-      openInNewWindow(window, discarded);
-      continue;
-    }
-
-    openInCurrentWindow(window, discarded);
+    openInNewWindow(window, discarded);
   }
 }
 

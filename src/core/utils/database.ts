@@ -72,6 +72,9 @@ class SessionStore {
 
     maxBatch ??= totalCount;
 
+    // An empty store is a result too: a reload after "delete all" must clear the list.
+    if (!totalCount) callback(sessions);
+
     for await (const cursor of tx.iterate(undefined, direction)) {
       // A corrupt record without windows must not take the whole list down.
       if (cursor.value.windows) sessions.push(toSummary(cursor.value));
@@ -202,15 +205,17 @@ class SessionStore {
     return db.count("sessions");
   }
 
-  /** Deletes the oldest autosaves beyond `limit`, never `keepId`; resolves to whether any went. */
-  async pruneAutosaves(limit: number, keepId: Session["id"]) {
+  /** Deletes the oldest autosaves beyond `limit`, never `keepId`; resolves to the deleted ids. */
+  async pruneAutosaves(limit: number, keepId: Session["id"]): Promise<UUID[]> {
     const db = await this.db;
     // Counted in the deleting transaction: another context may delete one in between.
     const tx = db.transaction("sessions", "readwrite");
 
     let excess = (await tx.store.index("tag").count("Autosave")) - limit;
 
-    if (excess <= 0) return false;
+    if (excess <= 0) return [];
+
+    const deleted: UUID[] = [];
 
     for await (const cursor of tx.store.index("dateSaved").iterate()) {
       const { id, tag } = cursor.value;
@@ -219,6 +224,7 @@ class SessionStore {
       if (tag !== "Autosave" || id === keepId) continue;
 
       await cursor.delete();
+      deleted.push(id as UUID);
 
       excess--;
       if (excess <= 0) break;
@@ -226,7 +232,7 @@ class SessionStore {
 
     await tx.done;
 
-    return true;
+    return deleted;
   }
 
   async deleteSessions() {

@@ -21,7 +21,10 @@ import {
   createSerializer,
   type Message,
 } from "@/core/utils";
-import { createCurrentSessionReader } from "./currentSession";
+import {
+  createCurrentSessionReader,
+  type CurrentSessionReader,
+} from "./currentSession";
 import { createDeletedSessionUndo, type DeletedSession } from "./undoDelete";
 import browser from "webextension-polyfill";
 
@@ -51,105 +54,117 @@ export const sessions = (() => {
     );
   }
 
-  /*
-   * The current session is read in every context that loads this store, popup row
-   * or not: the palette offers "save current session" everywhere, and a value
-   * snapshotted at load time would save the wrong tabs. No component owns it.
-   */
-  const current = createCurrentSessionReader({
-    store: currentSession,
+  let started = false;
+  let current: CurrentSessionReader | undefined;
 
-    read: async () => {
-      await settings.init(); // the filters come from storage - never from the defaults
+  function start() {
+    if (started) return;
 
-      const { excludePinned, urlFilterList, currentWindowOnly } = get(settings);
+    started = true;
 
-      return getSession(
-        {
-          pinned: excludePinned ? false : undefined,
-          url: urlFilterList,
-        },
-        currentWindowOnly,
-      );
-    },
+    /*
+     * Only contexts that render the session list start this reader (popup / full
+     * view). The options page imports this store for commands without querying tabs
+     * or holding open the seven tab/window listeners.
+     */
+    current = createCurrentSessionReader({
+      store: currentSession,
 
-    watch: (events) => {
-      let scope = get(settings).currentWindowOnly;
+      read: async () => {
+        await settings.init(); // the filters come from storage - never from the defaults
 
-      const unsubscribe = settings.subscribe(({ currentWindowOnly }) => {
-        if (currentWindowOnly === scope) return;
+        const { excludePinned, urlFilterList, currentWindowOnly } =
+          get(settings);
 
-        scope = currentWindowOnly;
+        return getSession(
+          {
+            pinned: excludePinned ? false : undefined,
+            url: urlFilterList,
+          },
+          currentWindowOnly,
+        );
+      },
 
-        events.changed();
-      });
+      watch: (events) => {
+        let scope = get(settings).currentWindowOnly;
 
-      const trackedTabFields = [
-        "url",
-        "title",
-        "favIconUrl",
-        "pinned",
-        "discarded",
-        "mutedInfo",
-        "groupId",
-        "isInReaderMode",
-      ];
+        const unsubscribe = settings.subscribe(({ currentWindowOnly }) => {
+          if (currentWindowOnly === scope) return;
 
-      const onFocusChanged = (windowId: number) => {
-        if (windowId !== browser.windows.WINDOW_ID_NONE) events.changed();
-      };
+          scope = currentWindowOnly;
 
-      const onUpdated = (_tabId: number, changeInfo: object) => {
-        if (trackedTabFields.some((field) => field in changeInfo))
           events.changed();
-      };
+        });
 
-      browser.windows.onFocusChanged.addListener(onFocusChanged);
-      browser.tabs.onCreated.addListener(events.changed);
-      browser.tabs.onUpdated.addListener(onUpdated);
-      browser.tabs.onActivated.addListener(events.changed);
-      browser.tabs.onMoved.addListener(events.changed);
-      browser.tabs.onDetached.addListener(events.changed);
-      browser.tabs.onRemoved.addListener(events.removed);
+        const trackedTabFields = [
+          "url",
+          "title",
+          "favIconUrl",
+          "pinned",
+          "discarded",
+          "mutedInfo",
+          "groupId",
+          "isInReaderMode",
+        ];
 
-      return () => {
-        unsubscribe();
-        browser.windows.onFocusChanged.removeListener(onFocusChanged);
-        browser.tabs.onCreated.removeListener(events.changed);
-        browser.tabs.onUpdated.removeListener(onUpdated);
-        browser.tabs.onActivated.removeListener(events.changed);
-        browser.tabs.onMoved.removeListener(events.changed);
-        browser.tabs.onDetached.removeListener(events.changed);
-        browser.tabs.onRemoved.removeListener(events.removed);
-      };
-    },
+        const onFocusChanged = (windowId: number) => {
+          if (windowId !== browser.windows.WINDOW_ID_NONE) events.changed();
+        };
 
-    visible: isExtensionViewed,
+        const onUpdated = (_tabId: number, changeInfo: object) => {
+          if (trackedTabFields.some((field) => field in changeInfo))
+            events.changed();
+        };
 
-    onVisibilityChange: (handler) =>
-      document.addEventListener("visibilitychange", handler),
+        browser.windows.onFocusChanged.addListener(onFocusChanged);
+        browser.tabs.onCreated.addListener(events.changed);
+        browser.tabs.onUpdated.addListener(onUpdated);
+        browser.tabs.onActivated.addListener(events.changed);
+        browser.tabs.onMoved.addListener(events.changed);
+        browser.tabs.onDetached.addListener(events.changed);
+        browser.tabs.onRemoved.addListener(events.removed);
 
-    // The view's own selection: a local fallback leaves the shared setting alone.
-    selectedId: () => get(selection)?.id ?? get(settings).selectionId,
+        return () => {
+          unsubscribe();
+          browser.windows.onFocusChanged.removeListener(onFocusChanged);
+          browser.tabs.onCreated.removeListener(events.changed);
+          browser.tabs.onUpdated.removeListener(onUpdated);
+          browser.tabs.onActivated.removeListener(events.changed);
+          browser.tabs.onMoved.removeListener(events.changed);
+          browser.tabs.onDetached.removeListener(events.changed);
+          browser.tabs.onRemoved.removeListener(events.removed);
+        };
+      },
 
-    select: (session) => selection.set(session),
+      visible: isExtensionViewed,
 
-    // The live session, never the selection: a saved session may be selected
-    // when a window closes, and deleteTab would persist the removal into it.
-    removeTab: (windowIndex, tab) => {
-      const live = get(currentSession);
+      onVisibilityChange: (handler) =>
+        document.addEventListener("visibilitychange", handler),
 
-      if (!live) return;
+      // The view's own selection: a local fallback leaves the shared setting alone.
+      selectedId: () => get(selection)?.id ?? get(settings).selectionId,
 
-      removeTab(live, windowIndex, tab);
+      select: (session) => selection.set(session),
 
-      currentSession.set(live);
+      // The live session, never the selection: a saved session may be selected
+      // when a window closes, and deleteTab would persist the removal into it.
+      removeTab: (windowIndex, tab) => {
+        const live = get(currentSession);
 
-      if (get(selection)?.id === "current") selection.set(live);
-    },
-  });
+        if (!live) return;
 
-  load();
+        removeTab(live, windowIndex, tab);
+
+        currentSession.set(live);
+
+        if (get(selection)?.id === "current") selection.set(live);
+      },
+    });
+
+    browser.runtime.onMessage.addListener(onMessage);
+
+    load();
+  }
 
   async function load() {
     try {
@@ -163,7 +178,7 @@ export const sessions = (() => {
 
       await sessionStore.iterateSessions("dateSaved", set, 50);
 
-      await current.ready; // "current" holds no value until the first read lands
+      await current?.ready; // "current" holds no value until the first read lands
 
       await selectById(get(settings).selectionId);
 
@@ -172,7 +187,7 @@ export const sessions = (() => {
     } catch (error) {
       notification.error("Loading sessions failed", (error as Error).message);
 
-      await current.ready;
+      await current?.ready;
 
       fallBackToCurrent();
     }
@@ -183,17 +198,7 @@ export const sessions = (() => {
 
     await settings.init(); // lastSaved lives in storage - never compare against a default
 
-    // Optional: a failed current-session read leaves the store undefined.
-    if (!session?.windows?.length || !session.tabsNumber) {
-      notification.error(
-        "Open a tab before saving",
-        "This session has no tabs",
-      );
-
-      return;
-    }
-
-    if (session.id === "current") {
+    if (session?.id === "current") {
       let result;
 
       try {
@@ -223,18 +228,31 @@ export const sessions = (() => {
       }
 
       const generated = result.session;
+      const summary = toSummary(generated);
 
-      update((sessions) => {
-        sessions.push(toSummary(generated));
+      if (started) {
+        update((sessions) =>
+          sessions.some((item) => item.id === summary.id)
+            ? sessions
+            : [...sessions, summary],
+        );
 
-        return sessions;
-      });
-
-      select(generated);
+        select(generated);
+      }
 
       notification.success("Session saved");
 
       return generated.id;
+    }
+
+    // Optional: a failed current-session read leaves the store undefined.
+    if (!session?.windows?.length || !session.tabsNumber) {
+      notification.error(
+        "Open a tab before saving",
+        "This session has no tabs",
+      );
+
+      return;
     }
 
     const generated = generateSession(session);
@@ -247,15 +265,20 @@ export const sessions = (() => {
       return;
     }
 
-    update((sessions) => {
-      sessions.push(toSummary(generated));
+    const summary = toSummary(generated);
 
-      notify(sessions, generated.id);
+    if (started) {
+      update((sessions) => [...sessions, summary]);
 
-      return sessions;
+      settings.changeSetting("selectionId", generated.id);
+      selection.set(generated);
+    }
+
+    sendMessage({
+      message: "sessionSaved",
+      session: summary,
+      selectedId: generated.id,
     });
-
-    select(generated);
 
     notification.success("Session saved");
 
@@ -279,13 +302,9 @@ export const sessions = (() => {
     if (added.length) {
       lastDeleted.clear();
 
-      update((sessions) => {
-        const merged = [...sessions, ...added.map(toSummary)];
+      if (started) update((sessions) => [...sessions, ...added.map(toSummary)]);
 
-        notify(merged);
-
-        return merged;
-      });
+      sendMessage({ message: "sessionsReload" });
     }
 
     notification.success(
@@ -314,24 +333,28 @@ export const sessions = (() => {
       return;
     }
 
-    update((sessions) => {
-      const index = sessions.findIndex((session) => session.id === target.id);
+    const summary = toSummary(target);
 
-      if (index === -1) {
-        log.error("put: session not in store", target.id);
+    if (started) {
+      update((sessions) => {
+        const index = sessions.findIndex((session) => session.id === target.id);
+
+        if (index === -1) {
+          log.error("put: session not in store", target.id);
+          return sessions;
+        }
+
+        sessions[index] = summary;
+
         return sessions;
-      }
+      });
 
-      sessions[index] = toSummary(target);
+      // Only while still selected: the target may be a snapshot taken before the selection moved.
+      // Set directly: selectById would supersede a newer selection still hydrating.
+      if (get(selection)?.id === target.id) selection.set(target);
+    }
 
-      notify(sessions, target.id);
-
-      return sessions;
-    });
-
-    // Only while still selected: the target may be a snapshot taken before the selection moved.
-    // Set directly: selectById would supersede a newer selection still hydrating.
-    if (get(selection)?.id === target.id) selection.set(target);
+    sendMessage({ message: "sessionUpdated", session: summary });
 
     notification.success_info("Session updated");
   }
@@ -362,22 +385,26 @@ export const sessions = (() => {
         "Nothing to update",
       );
 
-    update((sessions) => {
-      const index = sessions.findIndex((session) => session.id === id);
+    const summary = toSummary(patched);
 
-      if (index === -1) {
-        log.error("patch: session not in store", id);
+    if (started) {
+      update((sessions) => {
+        const index = sessions.findIndex((session) => session.id === id);
+
+        if (index === -1) {
+          log.error("patch: session not in store", id);
+          return sessions;
+        }
+
+        sessions[index] = summary;
+
         return sessions;
-      }
+      });
 
-      sessions[index] = toSummary(patched);
+      if (get(selection)?.id === id) selection.set(patched);
+    }
 
-      notify(sessions, id);
-
-      return sessions;
-    });
-
-    if (get(selection)?.id === id) selection.set(patched);
+    sendMessage({ message: "sessionUpdated", session: summary });
 
     notification.success_info("Session updated");
   }
@@ -398,16 +425,16 @@ export const sessions = (() => {
 
     lastDeleted.clear();
 
-    const byId = new Map(renamed.map((session) => [session.id, session]));
+    if (started) {
+      const byId = new Map(renamed.map((session) => [session.id, session]));
 
-    update((sessions) => {
-      const next = sessions.map((session) => byId.get(session.id) ?? session);
+      update((sessions) =>
+        sessions.map((session) => byId.get(session.id) ?? session),
+      );
+    }
 
-      // The selection is re-read so an open view drops the old tag name.
-      notify(next, get(settings).selectionId);
-
-      return next;
-    });
+    // The selection is re-read so an open view drops the old tag name.
+    sendMessage({ message: "sessionsReload", reselect: true });
 
     return true;
   }
@@ -472,14 +499,12 @@ export const sessions = (() => {
 
     if (clearedGuard) settings.changeSetting("lastSaved", { signature: "" });
 
-    // Re-resolved after the await: a dbChanged broadcast can replace the list mid-delete.
-    update((sessions) => {
-      const remaining = sessions.filter((session) => session.id !== target.id);
+    // Re-resolved after the await: a broadcast can change the list mid-delete.
+    update((sessions) =>
+      sessions.filter((session) => session.id !== target.id),
+    );
 
-      notify(remaining);
-
-      return remaining;
-    });
+    sendMessage({ message: "sessionsDeleted", ids: [target.id] });
 
     notification.set({
       type: "warning",
@@ -531,15 +556,20 @@ export const sessions = (() => {
     if (deleted.lastSaved && !get(settings).lastSaved.signature)
       settings.changeSetting("lastSaved", deleted.lastSaved);
 
-    update((sessions) => {
-      sessions.push(toSummary(restored));
+    const summary = toSummary(restored);
 
-      notify(sessions, restored.id);
+    if (started) {
+      update((sessions) => [...sessions, summary]);
 
-      return sessions;
+      settings.changeSetting("selectionId", restored.id);
+      selection.set(restored);
+    }
+
+    sendMessage({
+      message: "sessionSaved",
+      session: summary,
+      selectedId: restored.id,
     });
-
-    await select(restored);
 
     notification.success("Session restored");
   }
@@ -547,9 +577,17 @@ export const sessions = (() => {
   async function removeAll() {
     lastDeleted.clear();
 
-    const length = get({ subscribe }).length;
+    let count: number;
 
-    if (!length) {
+    try {
+      count = await sessionStore.count();
+    } catch (error) {
+      notification.error("Delete failed", (error as Error).message);
+
+      return;
+    }
+
+    if (!count) {
       notification.error("Save a session first", "Nothing to delete");
       return;
     }
@@ -565,13 +603,18 @@ export const sessions = (() => {
     settings.changeSetting("lastSaved", { signature: "" });
     settings.changeSetting("lastAutoSaved", "");
 
-    set([]); //Empty the array, no longer needed
+    if (started) {
+      set([]); //Empty the array, no longer needed
 
-    select(get(currentSession));
+      if (get(settings).selectionId !== "current")
+        settings.changeSetting("selectionId", "current");
+
+      selection.set(get(currentSession));
+    }
 
     notification.success_warning("All sessions deleted");
 
-    notify([]);
+    sendMessage({ message: "sessionsReload" });
   }
 
   async function select(session: SessionSummary) {
@@ -581,7 +624,8 @@ export const sessions = (() => {
     settings.changeSetting("selectionId", session.id);
 
     // A superseded or failed selection must not be broadcast to other contexts.
-    if (await selectById(session.id)) notify(get({ subscribe }), session.id);
+    if (await selectById(session.id))
+      sendMessage({ message: "selectionChanged", selectedId: session.id });
   }
 
   async function deleteTab(windowIndex: number, tab?: BrowserTab) {
@@ -648,26 +692,103 @@ export const sessions = (() => {
     return false;
   }
 
-  function notify(sessions: SessionSummary[], selectedId?: UUID | "current") {
-    sendMessage({ message: "dbChanged", sessions, selectedId });
+  // Re-reads the selection without claiming a request: a selection still hydrating must win.
+  async function refreshSelection() {
+    const id = get(selection)?.id;
+
+    if (!id || id === "current") return;
+
+    const request = selecting;
+    const summary = get({ subscribe }).find((session) => session.id === id);
+
+    let session: Session | undefined;
+
+    try {
+      if (summary) session = await sessionStore.hydrate(summary);
+    } catch (error) {
+      log.error("refresh failed:", error);
+    }
+
+    if (request !== selecting || get(selection)?.id !== id) return;
+
+    if (session) selection.set(session);
+    else fallBackToCurrent();
   }
 
-  browser.runtime.onMessage.addListener((request: unknown) => {
+  function onMessage(request: unknown) {
     const message = request as Message;
 
-    if (message.message === "dbChanged") {
+    if (message.message === "sessionSaved") {
       // Another context mutated the store; undoing now could resurrect over its change.
       lastDeleted.clear();
-      set(message.sessions);
 
-      if (!message.selectedId) return;
+      update((sessions) =>
+        sessions.some((session) => session.id === message.session.id)
+          ? sessions
+          : [...sessions, message.session],
+      );
 
+      if (message.selectedId) selectById(message.selectedId);
+    } else if (message.message === "sessionUpdated") {
+      lastDeleted.clear();
+
+      update((sessions) => {
+        const index = sessions.findIndex(
+          (session) => session.id === message.session.id,
+        );
+
+        if (index === -1) return sessions;
+
+        const next = [...sessions];
+        next[index] = message.session;
+
+        return next;
+      });
+
+      if (get(selection)?.id === message.session.id) refreshSelection();
+    } else if (message.message === "sessionsDeleted") {
+      lastDeleted.clear();
+
+      const deleted = new Set<SessionSummary["id"]>(message.ids);
+
+      update((sessions) =>
+        sessions.filter((session) => !deleted.has(session.id)),
+      );
+
+      const selected = get(selection);
+
+      if (selected && selected.id !== "current" && deleted.has(selected.id))
+        fallBackToCurrent();
+    } else if (message.message === "selectionChanged") {
       selectById(message.selectedId);
+    } else if (message.message === "sessionsReload") {
+      lastDeleted.clear();
+
+      sessionStore.iterateSessions("dateSaved", set, 50).then(
+        () => {
+          const selected = get(selection);
+
+          if (!selected || selected.id === "current") return;
+
+          if (message.reselect) {
+            refreshSelection();
+            return;
+          }
+
+          const exists = get({ subscribe }).some(
+            (session) => session.id === selected.id,
+          );
+
+          if (!exists) fallBackToCurrent();
+        },
+        (error) => log.error("reload failed:", error),
+      );
     }
-  });
+  }
 
   return {
     subscribe,
+    start,
     add: (session: Session) => queued(() => add(session)),
     addBackup: (sessions: Session[]) => queued(() => addBackup(sessions)),
     put: (target: Session) => queued(() => put(target)),

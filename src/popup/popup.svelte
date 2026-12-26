@@ -1,10 +1,11 @@
 <script lang="ts">
   import { EXT_NAME, isPopup } from "@/core/constants";
-  import { settings } from "@/core/state";
+  import { sessions, settings } from "@/core/state";
   import { openFullView } from "@utils/extension";
   import { Commands, Header, Sessions, StatusBar } from "@/core/components";
   import { log } from "@/core/utils";
 
+  sessions.start();
   shouldLoadPopup();
 
   async function shouldLoadPopup() {

@@ -117,6 +117,16 @@ describe("records without windows", () => {
     ]);
   });
 
+  it("publishes an empty list for an empty store", async () => {
+    fakeDb([]);
+
+    const callback = vi.fn();
+
+    await sessionStore.iterateSessions("dateSaved", callback, 50);
+
+    expect(callback).toHaveBeenCalledExactlyOnceWith([]);
+  });
+
   it("filterSessions matches tab URLs", async () => {
     const tabs = [{ title: "Pulls", url: "https://github.com/pulls" }];
 
@@ -173,14 +183,19 @@ describe("pruneAutosaves", () => {
       auto("c"),
     ]);
 
-    expect(await sessionStore.pruneAutosaves(1, "c" as UUID)).toBe(true);
+    expect(await sessionStore.pruneAutosaves(1, "c" as UUID)).toEqual([
+      "a",
+      "b",
+    ]);
     expect(deleted).toEqual(["a", "b"]);
   });
 
   it("keeps the new autosave when the clock moved backwards", async () => {
     const deleted = fakeDb([auto("new"), auto("old")]);
 
-    await sessionStore.pruneAutosaves(1, "new" as UUID);
+    expect(await sessionStore.pruneAutosaves(1, "new" as UUID)).toEqual([
+      "old",
+    ]);
 
     expect(deleted).toEqual(["old"]);
   });
@@ -188,7 +203,7 @@ describe("pruneAutosaves", () => {
   it("deletes nothing when another context already removed the old one", async () => {
     const deleted = fakeDb([auto("new")]);
 
-    expect(await sessionStore.pruneAutosaves(1, "new" as UUID)).toBe(false);
+    expect(await sessionStore.pruneAutosaves(1, "new" as UUID)).toEqual([]);
     expect(deleted).toEqual([]);
   });
 });

@@ -88,7 +88,7 @@ Invariants (detail in `.claude/rules/session-state.md`):
 Both channels required:
 
 1. `storage.onChanged` → `settings.onStorageChange` (settings only; not `selectionId`).
-2. `sendMessage({ message: 'dbChanged', sessions, selectedId })` (`src/core/utils/messages.ts`) → every context re-`set`s sessions and re-selects. Sent by `notify()` on every mutation and by background only after a save or prune → receivers drop their pending delete undo, so never broadcast without a change.
+2. Delta messages via `sendMessage` (`src/core/utils/messages.ts`): `sessionSaved`, `sessionUpdated`, `sessionsDeleted`, `selectionChanged`, `sessionsReload`. Only mutation messages (not `selectionChanged`) drop a pending delete undo in open views, so never broadcast a mutation without a change. `sessions.start()` starts the list load and live tab listeners lazily (the Options page doesn't load them).
 
 ### Commands
 

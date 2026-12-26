@@ -9,7 +9,9 @@ const mocks = vi.hoisted(() => ({
   hydrate: vi.fn(),
   filterSessions: vi.fn(),
   deleteSession: vi.fn(),
+  deleteSessions: vi.fn(),
   saveSession: vi.fn(),
+  count: vi.fn(),
 }));
 
 vi.mock("webextension-polyfill", () => {
@@ -70,19 +72,23 @@ const a = { id: "a", title: "A", dateSaved: 1 } as unknown as SessionSummary;
 const b = { id: "b", title: "B", dateSaved: 2 } as unknown as SessionSummary;
 
 function broadcasts() {
-  return mocks.sendMessage.mock.calls.map(
-    ([message]) => (message as { selectedId?: string }).selectedId,
-  );
+  return mocks.sendMessage.mock.calls.map(([message]) => message);
 }
 
 async function loadStores() {
   const state = await import("@/core/state");
+
+  state.sessions.start();
 
   await vi.waitFor(() => expect(get(state.sessions.loaded)).toBe(true));
 
   mocks.sendMessage.mockClear();
 
   return state;
+}
+
+function getMessageListener() {
+  return vi.mocked(browser.runtime.onMessage.addListener).mock.calls[0]![0];
 }
 
 beforeEach(() => {
@@ -134,10 +140,33 @@ describe("load", () => {
     );
   });
 
+  it("does not read sessions or attach listeners until start is called", async () => {
+    const { sessions } = await import("@/core/state");
+
+    expect(mocks.iterateSessions).not.toHaveBeenCalled();
+    expect(browser.runtime.onMessage.addListener).not.toHaveBeenCalled();
+    expect(browser.windows.onFocusChanged.addListener).not.toHaveBeenCalled();
+    expect(browser.tabs.onCreated.addListener).not.toHaveBeenCalled();
+    expect(browser.tabs.onUpdated.addListener).not.toHaveBeenCalled();
+    expect(browser.tabs.onActivated.addListener).not.toHaveBeenCalled();
+    expect(browser.tabs.onMoved.addListener).not.toHaveBeenCalled();
+    expect(browser.tabs.onDetached.addListener).not.toHaveBeenCalled();
+    expect(browser.tabs.onRemoved.addListener).not.toHaveBeenCalled();
+
+    sessions.start();
+
+    await vi.waitFor(() => expect(get(sessions.loaded)).toBe(true));
+    expect(mocks.iterateSessions).toHaveBeenCalledTimes(1);
+    expect(browser.runtime.onMessage.addListener).toHaveBeenCalledTimes(1);
+    expect(browser.tabs.onUpdated.addListener).toHaveBeenCalledTimes(1);
+  });
+
   it("finishes and reports the error when the list cannot be read", async () => {
     mocks.iterateSessions.mockRejectedValue(new Error("corrupt"));
 
     const { sessions, notification } = await import("@/core/state");
+
+    sessions.start();
 
     await vi.waitFor(() =>
       expect(get(notification)).toMatchObject({
@@ -171,7 +200,20 @@ describe("selection", () => {
     await first;
 
     expect(get(sessions.selection).id).toBe("b");
-    expect(broadcasts()).toEqual(["b"]);
+    expect(broadcasts()).toEqual([
+      { message: "selectionChanged", selectedId: "b" },
+    ]);
+  });
+
+  it("broadcasts selectionChanged without a sessions array", async () => {
+    const { sessions } = await loadStores();
+
+    await sessions.selection.select(a);
+
+    expect(broadcasts()).toEqual([
+      { message: "selectionChanged", selectedId: "a" },
+    ]);
+    expect(broadcasts()[0]).not.toHaveProperty("sessions");
   });
 
   it("falls back to the current session in this view only when hydrate fails", async () => {
@@ -218,6 +260,183 @@ describe("undo", () => {
 
     expect(get(sessions).map(({ id }) => id)).toContain("a");
     expect(get(notification).msg).toBe("Session restored");
+    expect(broadcasts()).toEqual([
+      { message: "sessionsDeleted", ids: ["a"] },
+      {
+        message: "sessionSaved",
+        session: expect.objectContaining({ id: "a" }),
+        selectedId: "a",
+      },
+    ]);
+  });
+});
+
+describe("removeAll", () => {
+  it("uses sessionStore.count() and works before start()", async () => {
+    mocks.count.mockResolvedValueOnce(2);
+    mocks.deleteSessions.mockResolvedValueOnce(undefined);
+
+    const { sessions, notification } = await import("@/core/state");
+
+    await sessions.removeAll();
+
+    expect(mocks.count).toHaveBeenCalledTimes(1);
+    expect(mocks.deleteSessions).toHaveBeenCalledTimes(1);
+    expect(mocks.iterateSessions).not.toHaveBeenCalled();
+    expect(get(notification).msg).toBe("All sessions deleted");
+    expect(broadcasts()).toEqual([{ message: "sessionsReload" }]);
+  });
+});
+
+describe("incoming delta messages", () => {
+  const c = { id: "c", title: "C", dateSaved: 3 } as unknown as SessionSummary;
+
+  it("handles sessionSaved by appending (deduped), clearing undo, and selecting", async () => {
+    const { sessions, notification } = await loadStores();
+    const onMessage = getMessageListener();
+
+    await sessions.remove(a);
+    const undoAction = get(notification).action!;
+
+    onMessage(
+      { message: "sessionSaved", session: c, selectedId: "c" },
+      {},
+      () => {},
+    );
+    onMessage({ message: "sessionSaved", session: c }, {}, () => {});
+
+    await vi.waitFor(() => expect(get(sessions.selection)?.id).toBe("c"));
+    expect(get(sessions).map(({ id }) => id)).toEqual(["b", "c"]);
+
+    await undoAction.run();
+    expect(mocks.saveSession).not.toHaveBeenCalled();
+  });
+
+  it("handles sessionUpdated by replacing the item and re-hydrating when selected", async () => {
+    const { sessions } = await loadStores();
+    const onMessage = getMessageListener();
+
+    await sessions.selection.select(a);
+    mocks.hydrate.mockClear();
+
+    const updated = { ...a, title: "A2" };
+    onMessage({ message: "sessionUpdated", session: updated }, {}, () => {});
+
+    await vi.waitFor(() => expect(get(sessions.selection)?.title).toBe("A2"));
+    expect(get(sessions).find(({ id }) => id === a.id)?.title).toBe("A2");
+    expect(mocks.hydrate).toHaveBeenCalledWith(updated);
+  });
+
+  it("handles sessionsDeleted by filtering and falling back to current when selected", async () => {
+    const { sessions } = await loadStores();
+    const onMessage = getMessageListener();
+
+    await sessions.selection.select(a);
+
+    onMessage({ message: "sessionsDeleted", ids: ["a"] }, {}, () => {});
+
+    expect(get(sessions).map(({ id }) => id)).toEqual(["b"]);
+    expect(get(sessions.selection)?.id).toBe("current");
+  });
+
+  it("handles selectionChanged without clearing delete undo", async () => {
+    const { sessions, notification } = await loadStores();
+    const onMessage = getMessageListener();
+
+    await sessions.remove(a);
+    const undoAction = get(notification).action!;
+
+    onMessage({ message: "selectionChanged", selectedId: "b" }, {}, () => {});
+    await vi.waitFor(() => expect(get(sessions.selection)?.id).toBe("b"));
+
+    await undoAction.run();
+    expect(mocks.saveSession).toHaveBeenCalledTimes(1);
+    expect(get(sessions).map(({ id }) => id)).toContain("a");
+  });
+
+  it("handles sessionsReload with reselect and missing-selection fallback", async () => {
+    const { sessions } = await loadStores();
+    const onMessage = getMessageListener();
+
+    await sessions.selection.select(a);
+    mocks.hydrate.mockClear();
+
+    mocks.iterateSessions.mockImplementationOnce(
+      async (_index: string, callback: (list: SessionSummary[]) => void) =>
+        callback([{ ...a, tag: "renamed" }, b]),
+    );
+    onMessage({ message: "sessionsReload", reselect: true }, {}, () => {});
+
+    await vi.waitFor(() =>
+      expect(get(sessions.selection)?.tag).toBe("renamed"),
+    );
+
+    mocks.iterateSessions.mockImplementationOnce(
+      async (_index: string, callback: (list: SessionSummary[]) => void) =>
+        callback([b]),
+    );
+    onMessage({ message: "sessionsReload" }, {}, () => {});
+
+    await vi.waitFor(() => expect(get(sessions.selection)?.id).toBe("current"));
+    expect(get(sessions).map(({ id }) => id)).toEqual(["b"]);
+  });
+});
+
+describe("refreshing the selected session", () => {
+  it.each([
+    ["sessionUpdated", { message: "sessionUpdated", session: a }],
+    ["sessionsReload", { message: "sessionsReload", reselect: true }],
+  ])("does not supersede a pending selection on %s", async (_, message) => {
+    const { sessions } = await loadStores();
+
+    await sessions.selection.select(a);
+    mocks.sendMessage.mockClear();
+
+    let finishB!: () => void;
+
+    mocks.hydrate.mockImplementationOnce(
+      (summary: SessionSummary) =>
+        new Promise((resolve) => {
+          finishB = () => resolve({ ...summary, windows: [] });
+        }),
+    );
+
+    const selecting = sessions.selection.select(b);
+    getMessageListener()(message, {}, () => {});
+    await vi.waitFor(() => expect(mocks.hydrate).toHaveBeenCalledTimes(3));
+    finishB();
+    await selecting;
+
+    expect(get(sessions.selection).id).toBe("b");
+    expect(broadcasts()).toEqual([
+      { message: "selectionChanged", selectedId: "b" },
+    ]);
+  });
+
+  it("drops a refresh that lands after a newer selection", async () => {
+    const { sessions } = await loadStores();
+
+    await sessions.selection.select(a);
+
+    let finishRefresh!: () => void;
+
+    mocks.hydrate.mockImplementationOnce(
+      (summary: SessionSummary) =>
+        new Promise((resolve) => {
+          finishRefresh = () => resolve({ ...summary, windows: [] });
+        }),
+    );
+
+    getMessageListener()(
+      { message: "sessionUpdated", session: a },
+      {},
+      () => {},
+    );
+    await sessions.selection.select(b);
+    finishRefresh();
+    await Promise.resolve();
+
+    expect(get(sessions.selection).id).toBe("b");
   });
 });
 

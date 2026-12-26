@@ -2,6 +2,7 @@ import type browser from "webextension-polyfill";
 import {
   changeSettings,
   expect,
+  FULL_VIEW,
   openWindow,
   sessionRows,
   test,
@@ -128,6 +129,42 @@ test("deletes after confirmation and undoes the delete", async ({
   await view.reload();
 
   await expect(rows).toContainText("1 window · 2 tabs");
+});
+
+test("deleting all sessions clears another open view", async ({
+  context,
+  view,
+  extensionUrl,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha");
+  await openView();
+  await expect(view.getByRole("link")).toHaveText(["Alpha"]);
+  await view.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(sessionRows(view)).toHaveCount(1);
+
+  const other = await context.newPage();
+
+  await other.goto(extensionUrl(FULL_VIEW));
+  await expect(sessionRows(other)).toHaveCount(1);
+  await sessionRows(other)
+    .getByRole("button", { name: /1 window · 1 tab/ })
+    .click();
+  await expect(other.getByText(/^Saved /)).toBeVisible();
+
+  await view.bringToFront();
+  await view.keyboard.press("Control+k");
+  await view.getByRole("combobox", { name: "Command" }).fill("Delete all");
+  await view.keyboard.press("Enter");
+  await view
+    .getByRole("dialog")
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+
+  await expect(sessionRows(view)).toHaveCount(0);
+  await expect(sessionRows(other)).toHaveCount(0);
+  await expect(other.getByText(/^Saved /)).toBeHidden();
 });
 
 test("search filters sessions by tab title", async ({
