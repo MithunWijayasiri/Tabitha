@@ -348,3 +348,37 @@ test("accent swatches all differ, and Default undoes a pick", async ({
   await app.click(swatch("default"));
   await expect.poll(accent).toBe(initial);
 });
+
+test("a # code sets a custom accent, anything else is refused", async ({
+  app,
+}) => {
+  await app.openExtension(`${OPTIONS}#appearance`);
+
+  const code = await app.find(By.css('input[aria-label="Custom colour code"]'));
+  const value = () => code.getAttribute("value");
+  // Typed over the selection: clear() would commit an empty value first. Separate
+  // calls: in one, Control stays down and the text is not typed.
+  const enter = async (text: string) => {
+    await code.sendKeys(Key.chord(Key.CONTROL, "a"));
+    await code.sendKeys(text, Key.ENTER);
+  };
+
+  await enter("#12zz9f");
+  await expect
+    .poll(async () => (await app.texts('[role="alert"]')).join())
+    .toContain("Enter a colour code");
+  expect(await value()).toBe("");
+  expect(await app.getSetting("accentColor")).toBeNull();
+
+  // The # is optional.
+  await enter("12AB9F");
+  await expect.poll(value).toBe("#12ab9f");
+  await expect.poll(() => app.getSetting("accentColor")).toBe("#12ab9f");
+
+  await enter("#fff");
+  await expect.poll(value).toBe("#12ab9f");
+  expect(await app.getSetting("accentColor")).toBe("#12ab9f");
+
+  await enter(Key.BACK_SPACE);
+  await expect.poll(() => app.getSetting("accentColor")).toBe("");
+});

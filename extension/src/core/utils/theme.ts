@@ -4,7 +4,7 @@ import { writable, type Readable } from "svelte/store";
 const THEME_CACHE_KEY = "tabitha.theme";
 const ACCENT_CACHE_KEY = "tabitha.accentColor";
 const VALID_THEMES: readonly Theme[] = ["system", "light", "dark"];
-const HEX_RE = /^#([0-9a-f]{6})$/i;
+export const HEX_RE = /^#([0-9a-f]{6})$/i;
 
 /** One hue each, none near the default teal, all equally bright so white text stays readable. */
 export const accentPresets = [

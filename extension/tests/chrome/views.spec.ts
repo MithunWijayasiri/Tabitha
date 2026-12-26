@@ -362,3 +362,46 @@ test("accent swatches all differ, and Default undoes a pick", async ({
   await expect(purple).toHaveAttribute("aria-pressed", "false");
   await expect.poll(accent).toBe(initial);
 });
+
+test("a # code sets a custom accent, anything else is refused", async ({
+  view,
+  openView,
+}) => {
+  await openView(`${OPTIONS}#appearance`);
+
+  const code = view.getByRole("textbox", { name: "Custom colour code" });
+  const stored = () =>
+    view.evaluate(
+      async () =>
+        (await chrome.storage.local.get("tabitha.accentColor"))[
+          "tabitha.accentColor"
+        ] ?? null,
+    );
+  const enter = async (value: string) => {
+    await code.fill(value);
+    await code.press("Enter");
+  };
+
+  await enter("#12zz9f");
+  await expect(view.getByRole("alert")).toContainText("Enter a colour code");
+  await expect(code).toHaveValue("");
+  expect(await stored()).toBeNull();
+
+  // The # is optional.
+  await enter("12AB9F");
+  await expect(code).toHaveValue("#12ab9f");
+  await expect.poll(stored).toBe("#12ab9f");
+
+  await enter("#fff");
+  await expect(code).toHaveValue("#12ab9f");
+  expect(await stored()).toBe("#12ab9f");
+
+  await view.reload();
+  await expect(code).toHaveValue("#12ab9f");
+
+  await enter("");
+  await expect.poll(stored).toBe("");
+  await expect(
+    view.getByRole("button", { name: "Use default accent colour" }),
+  ).toHaveAttribute("aria-pressed", "true");
+});
