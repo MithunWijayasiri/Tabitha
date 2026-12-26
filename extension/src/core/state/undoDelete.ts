@@ -7,7 +7,8 @@ export interface DeletedSession {
 }
 
 /**
- * Holds the most recently deleted hydrated session until the next mutation or restore.
+ * Holds the hydrated session as it was before the last delete, or tab or window
+ * removal, until the next mutation or restore.
  */
 export function createDeletedSessionUndo() {
   let cached: DeletedSession | undefined;

@@ -4,6 +4,7 @@
   import { createEventDispatcher } from "svelte";
   import { slide } from "svelte/transition";
   import { filterOptions, settings } from "@/core/state";
+  import { confirmRequest } from "@/core/commands";
   import { IconButton, TabItem } from "@/core/components";
   import { filterWindowTabs, tooltip, sendMessage } from "@/core/utils";
 
@@ -26,6 +27,16 @@
   $: name = window?.incognito ? "Private window" : `Window ${index}`;
 
   $: focused = window?.focused ? "text-link" : "text-ink-muted";
+
+  // Closing takes every tab with it, including any the list leaves out.
+  function confirmClose(windowId: number) {
+    confirmRequest.set({
+      title: "Close window",
+      message: `Close ${name.toLowerCase()} and all its tabs?`,
+      confirmLabel: "Close window",
+      run: () => browser.windows.remove(windowId),
+    });
+  }
 
   function openInNewWindow() {
     sendMessage({
@@ -72,7 +83,7 @@
         title={current ? "Close this window" : "Remove from session"}
         class="hidden text-base text-ink-muted hover:text-danger group-hover:block group-focus-within:block"
         on:click={() => {
-          if (current && window.id) browser.windows.remove(window.id);
+          if (current && window.id) confirmClose(window.id);
           else dispatch("delete");
         }}
       />

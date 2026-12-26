@@ -19,7 +19,9 @@ Stores (`src/core/state/`) are IIFE singletons with a curated API, not raw writa
 Each context (background, popup, full view, options) has its own copy of the stores. Both channels required:
 
 - Settings → `storage.onChanged` (settings only; not `selectionId`).
-- Sessions and selection → delta messages via `sendMessage`. Every mutation message (not `selectionChanged`) drops a pending delete undo in open views → never broadcast a mutation without a change.
+- Sessions and selection → delta messages via `sendMessage`. Every mutation message (not `selectionChanged`) drops a pending undo (delete, tab/window removal) in open views → never broadcast a mutation without a change.
+
+Undo of a tab/window removal writes through `sessionStore.revertSession`, which compares the whole stored record in the write transaction: another view's change can land before its message does, and `replaceTag` leaves `dateModified` alone.
 
 ## Write queue
 
