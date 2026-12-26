@@ -76,6 +76,9 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
     --accent-soft: 147 21% 90%;
     --accent-content: 43 69% 95%;
     --field: 0 0% 100%;
+    --tag-bg: 50% 84%;
+    --tag-ink: 45% 26%;
+    --tag-band: 42% 60%;
     --focus: hsl(var(--accent));
 
     position: relative;
@@ -103,6 +106,9 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
     --accent-soft: 168 28% 17%;
     --accent-content: 240 6% 6%;
     --field: 240 6% 7%;
+    --tag-bg: 26% 25%;
+    --tag-ink: 50% 80%;
+    --tag-band: 38% 58%;
   }
 
   .popup svg {
@@ -357,6 +363,8 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
   }
 
   .popup .facts em {
+    background: hsl(var(--tag-hue) var(--tag-bg));
+    color: hsl(var(--tag-hue) var(--tag-ink));
     padding: 2px 4px;
     border-radius: 2px;
     font-style: normal;
