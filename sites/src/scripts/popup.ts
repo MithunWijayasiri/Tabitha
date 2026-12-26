@@ -3,7 +3,7 @@ import {
   keymap,
   resolveKeybinding,
   type CommandId,
-} from "../../../src/core/constants/keymap";
+} from "../../../extension/src/core/constants/keymap";
 import { isPlainKey, watchInView } from "./motion";
 import {
   firstView,

@@ -1,8 +1,8 @@
 ---
 paths:
-  - "src/**/*.svelte"
-  - "src/**/*.css"
-  - "uno.config.ts"
+  - "extension/src/**/*.svelte"
+  - "extension/src/**/*.css"
+  - "extension/uno.config.ts"
 ---
 
 # Styling

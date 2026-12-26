@@ -3,10 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
-import { Builder, Key, Origin } from "selenium-webdriver";
-import firefox from "selenium-webdriver/firefox.js";
 import {
-  ROOT,
+  EXTENSION,
+  require,
   sleep,
   until,
   bounded,
@@ -14,6 +13,9 @@ import {
   centerOf,
   savePng,
 } from "./lib.js";
+
+const { Builder, Key, Origin } = require("selenium-webdriver");
+const firefox = require("selenium-webdriver/firefox.js");
 
 const ADDON_ID = "tabitha@mithunwijayasiri.dev";
 const WIDGET_ID = "tabitha_mithunwijayasiri_dev-browser-action";
@@ -225,7 +227,7 @@ export default async function launchFirefox(shots, onClose) {
     .manage()
     .window()
     .setRect({ x: 0, y: 0, width: 1300, height: 850 });
-  await driver.installAddon(path.join(ROOT, "dist", "firefox"), true);
+  await driver.installAddon(path.join(EXTENSION, "dist", "firefox"), true);
 
   return {
     openTab: async (url) => {

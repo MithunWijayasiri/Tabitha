@@ -40,8 +40,8 @@ jobs:
               # Neither suite reads these. `*` also matches `/`.
               sites/* | docs/* | .claude/* | *.md | LICENSE | .gitattributes | .gitignore) ;;
               .github/assets/* | .github/ISSUE_TEMPLATE/* | .github/codecov.yml | .github/dependabot.yml | .github/workflows/pages.yml | .github/workflows/release.yml) ;;
-              tests/chrome/*) chrome=true ;;
-              tests/firefox/*) firefox=true ;;
+              extension/tests/chrome/*) chrome=true ;;
+              extension/tests/firefox/*) firefox=true ;;
               # Unlisted paths run both.
               *) chrome=true firefox=true ;;
             esac
@@ -50,6 +50,10 @@ jobs:
 
   verify:
     runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: extension
 
     steps:
       - uses: actions/checkout@v7
@@ -60,8 +64,9 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: package.json
+          node-version-file: extension/package.json
           cache: npm
+          cache-dependency-path: extension/package-lock.json
 
       - run: npm ci
 
@@ -78,7 +83,7 @@ jobs:
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage/lcov.info
+          files: ./extension/coverage/lcov.info
           disable_search: true
           fail_ci_if_error: false
 
@@ -98,6 +103,10 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.chrome != 'false' }}
     runs-on: ubuntu-latest
 
+    defaults:
+      run:
+        working-directory: extension
+
     steps:
       - uses: actions/checkout@v7
         with:
@@ -105,8 +114,9 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: package.json
+          node-version-file: extension/package.json
           cache: npm
+          cache-dependency-path: extension/package-lock.json
 
       - run: npm ci
       - run: npx playwright install --with-deps chromium
@@ -121,6 +131,10 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.firefox != 'false' }}
     runs-on: ubuntu-latest
 
+    defaults:
+      run:
+        working-directory: extension
+
     steps:
       - uses: actions/checkout@v7
         with:
@@ -128,8 +142,9 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: package.json
+          node-version-file: extension/package.json
           cache: npm
+          cache-dependency-path: extension/package-lock.json
 
       - run: npm ci
 
@@ -151,7 +166,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: package.json
+          node-version-file: extension/package.json
           cache: npm
           cache-dependency-path: sites/package-lock.json
 

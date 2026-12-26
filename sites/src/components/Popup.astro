@@ -1,11 +1,11 @@
 ---
-// The extension's popup, rebuilt from src/core/components/popup with its own
+// The extension's popup, rebuilt from extension/src/core/components/popup with its own
 // icons, fonts and colour tokens. Its rows are rendered by popup-view.ts.
 import { openWindows } from "@/data/sessions";
 import { firstView, icon, renderList, renderPane, summary } from "@/scripts/popup-view";
 
 const files = import.meta.glob<string>(
-  "../../../public/icons/{close,collapse,delete,expand,moon,open,rename,search,sun,tab,tag,window}.svg",
+  "../../../extension/public/icons/{close,collapse,delete,expand,moon,open,rename,search,sun,tab,tag,window}.svg",
   { query: "?raw", import: "default", eager: true },
 );
 

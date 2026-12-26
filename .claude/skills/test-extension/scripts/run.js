@@ -3,7 +3,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { ROOT, bounded, button, sleep, startServer, until } from "./lib.js";
+import {
+  EXTENSION,
+  bounded,
+  button,
+  sleep,
+  startServer,
+  until,
+} from "./lib.js";
 
 const TIMEOUT_MS = 60_000;
 
@@ -12,7 +19,9 @@ async function main() {
   if (!["chrome", "firefox"].includes(browserName) || !file) {
     throw new Error("Usage: node run.js <chrome|firefox> <scenario.js>");
   }
-  if (!fs.existsSync(path.join(ROOT, "dist", browserName, "manifest.json"))) {
+  if (
+    !fs.existsSync(path.join(EXTENSION, "dist", browserName, "manifest.json"))
+  ) {
     throw new Error(`dist/${browserName}/ is not built`);
   }
   const { default: scenario } = await import(pathToFileURL(file));

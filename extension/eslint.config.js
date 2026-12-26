@@ -59,7 +59,8 @@ const noStoreWrite = {
 };
 
 export default tseslint.config(
-  { ignores: ["dist/", "node_modules/", "sites/", "test-results/"] },
+  // `**/`: `npm run lint` runs from the repo root, editors from here.
+  { ignores: ["**/dist/", "**/node_modules/", "**/test-results/"] },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   ...svelte.configs["flat/recommended"],
@@ -89,7 +90,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["**/*.config.{js,ts}", "tests/**/*.ts", ".claude/**/*.js"],
+    files: ["**/*.config.{js,ts}", "**/tests/**/*.ts", ".claude/**/*.js"],
     languageOptions: {
       globals: globals.node,
     },

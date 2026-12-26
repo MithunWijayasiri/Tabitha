@@ -11,7 +11,8 @@ export default defineConfig({
       // .svelte files are left out: no svelte plugin here, so they don't compile
       include: ["src/**/*.ts"],
       exclude: ["**/*.test.ts", "**/*.d.ts"],
-      reporter: ["text", "lcovonly"],
+      // Codecov matches paths from the repo root.
+      reporter: ["text", ["lcovonly", { projectRoot: ".." }]],
     },
   },
 });

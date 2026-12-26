@@ -8,9 +8,9 @@ on:
     paths:
       - "sites/**"
       # The page renders its shortcuts from this file.
-      - "src/core/constants/keymap.ts"
+      - "extension/src/core/constants/keymap.ts"
       # The popup demo embeds these.
-      - "public/icons/**"
+      - "extension/public/icons/**"
       - ".github/workflows/pages.yml"
   # The download links are read at build time. A release made with GITHUB_TOKEN
   # fires no `release` event, so follow the workflow that makes it.
@@ -44,7 +44,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: package.json
+          node-version-file: extension/package.json
           cache: npm
           cache-dependency-path: sites/package-lock.json
 

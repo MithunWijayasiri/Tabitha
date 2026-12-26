@@ -1,8 +1,15 @@
 import fs from "node:fs";
 import http from "node:http";
+import { createRequire } from "node:module";
 import path from "node:path";
 
-export const ROOT = path.resolve(import.meta.dirname, "../../../..");
+export const EXTENSION = path.resolve(
+  import.meta.dirname,
+  "../../../../extension",
+);
+
+/** Packages are installed in extension/, where an import from here does not look. */
+export const require = createRequire(path.join(EXTENSION, "package.json"));
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

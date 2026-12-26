@@ -4,6 +4,8 @@ Tabitha — browser extension for saving, managing and restoring sessions, windo
 
 Stack: Svelte 5 + TypeScript + Vite 8 + UnoCSS + `idb` (IndexedDB) + `webextension-polyfill`. npm.
 
+Extension lives in `extension/`, landing page in `sites/`. Run commands from `extension/`. Paths here and in `.claude/rules/` are relative to `extension/`, except `.claude/`, `.github/`, `docs/`, `sites/` and `.gitattributes` (repo root) and rule `paths:` globs (from repo root).
+
 - Firefox ID `tabitha@mithunwijayasiri.dev` (`tools/constants.ts`) — never change it; AMO identifies the add-on by it for updates.
 - Components are legacy Svelte-4 style except `Notification.svelte` (runes). Mutate store state through the store API (`sessions.selection.update`) so legacy reactivity fires. A direct write (`$settings.x = …`, `bind:x={$settings.y}`) compiles to `store.set`, which curated stores lack → runtime crash; `eslint.config.js` bans it by store name — add new curated stores and aliases there.
 
@@ -14,11 +16,11 @@ npm run dev          # Chromium dev + vite server
 npm run build        # Chromium production -> dist/chrome/
 npm run build:ff     # Firefox production -> dist/firefox/
 npm run check        # svelte-check (only type gate)
-npm run lint         # prettier --check && eslint
+npm run lint         # prettier --check (whole repo) && eslint (extension/ + .claude/)
 npm test             # vitest run
 npm run test:coverage # vitest run + coverage of src/**/*.ts -> coverage/lcov.info
 npm run test:e2e     # build + E2E, both browsers (test:e2e:chrome / test:e2e:firefox for one)
-npm run format       # prettier --write
+npm run format       # prettier --write (whole repo)
 ```
 
 - Before push: `check` + the affected test cases only. Never run entire suites locally (`npm test`, `test:coverage`, `test:e2e*`) — CI runs them, plus `lint` and both builds.
@@ -37,7 +39,7 @@ npm run format       # prettier --write
 
 ## Build
 
-Landing page: `sites/`, a separate Astro project with its own `package.json` and lockfile (design rules `docs/DESIGN.md`; `npm run dev` / `npm run build` from `sites/`). Root `check` and ESLint skip it; its `build` type-checks. Deployed by `.github/workflows/pages.yml` on push to `main` touching `sites/**`, `keymap.ts` or `public/icons/**` (the page renders both) or the workflow (other pushes don't redeploy), after each `Release` workflow run (download links are read from the latest non-pre-release at build time), or via manual `workflow_dispatch` (needed after promoting a pre-release by hand).
+Landing page: `sites/`, a separate Astro project with its own `package.json` and lockfile (design rules `docs/DESIGN.md`; `npm run dev` / `npm run build` from `sites/`). `check` and ESLint skip it; its `build` type-checks. Deployed by `.github/workflows/pages.yml` on push to `main` touching `sites/**`, `keymap.ts` or `public/icons/**` (the page renders both) or the workflow (other pushes don't redeploy), after each `Release` workflow run (download links are read from the latest non-pre-release at build time), or via manual `workflow_dispatch` (needed after promoting a pre-release by hand).
 
 Read `docs/BUILD.md` before touching `tools/`, either vite config, or the manifest. Branding lives in `tools/constants.ts`, not the UI.
 
