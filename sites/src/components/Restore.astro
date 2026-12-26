@@ -76,23 +76,28 @@ const offsets = windows.map((_, w) =>
   let run = 0;
   let played = false;
   let dragging = false;
+  let peeked: HTMLElement | null = null;
 
-  function showPeek(bulb: HTMLElement) {
-    peek.textContent = `${bulb.dataset.title} — ${"lit" in bulb.dataset ? "loaded" : "unloaded"}`;
+  function showPeek(bulb: HTMLElement | null) {
+    peeked = bulb;
+    peek.textContent = bulb
+      ? `${bulb.dataset.title} — ${"lit" in bulb.dataset ? "loaded" : "unloaded"}`
+      : idlePeek;
   }
 
-  function syncCount(forceHot = false) {
+  function syncFoot(forceHot = false) {
     const lit = board.querySelectorAll("[data-lit]").length;
 
     counter.textContent = String(lit);
     counter.toggleAttribute("data-hot", forceHot || lit >= hotAt);
+    showPeek(peeked);
   }
 
   function light(bulb: HTMLElement) {
     if ("lit" in bulb.dataset) return;
 
     bulb.dataset.lit = "";
-    syncCount();
+    syncFoot();
   }
 
   /** Screws the bulbs in one by one; `eager` lights each as it lands. */
@@ -106,7 +111,7 @@ const offsets = windows.map((_, w) =>
       bulb.toggleAttribute("data-out", !still);
     }
 
-    syncCount(false);
+    syncFoot(false);
 
     for (const [i, bulb] of bulbs.entries()) {
       if (!still) {
@@ -134,7 +139,7 @@ const offsets = windows.map((_, w) =>
         );
     }
 
-    syncCount(eager);
+    syncFoot(eager);
   }
 
   board.querySelectorAll<HTMLElement>(".bulbs").forEach(rove);
@@ -142,7 +147,8 @@ const offsets = windows.map((_, w) =>
   board.addEventListener("pointerdown", (ev) => {
     const bulb = (ev.target as Element).closest<HTMLElement>(".bulbs button");
 
-    if (!bulb) return;
+    // A touch may be the start of a scroll; taps light the bulb on click.
+    if (!bulb || ev.pointerType === "touch") return;
 
     dragging = true;
     played = true;
@@ -173,13 +179,13 @@ const offsets = windows.map((_, w) =>
   });
 
   board.addEventListener("pointerleave", () => {
-    if (!dragging) peek.textContent = idlePeek;
+    if (!dragging) showPeek(null);
   });
 
   addEventListener("pointerup", () => (dragging = false));
   addEventListener("pointercancel", () => (dragging = false));
 
-  // Keyboard activation on focused bulbs.
+  // Taps, and keyboard activation on focused bulbs.
   board.addEventListener("click", (ev) => {
     const bulb = (ev.target as Element).closest<HTMLElement>(".bulbs button");
 

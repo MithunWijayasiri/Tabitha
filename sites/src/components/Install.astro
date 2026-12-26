@@ -74,7 +74,7 @@ npm run build:ff`;
                   load any file in <code>extension/dist/firefox/</code> as a temporary add-on.
                 </p>
               </div>
-              <Button data-copy data-stamp="COPIED!">Copy commands</Button>
+              <Button data-copy>Copy commands</Button>
             </div>
           </TabsContent>
         </div>
@@ -142,16 +142,31 @@ npm run build:ff`;
     stampTimer = window.setTimeout(() => stampMark.classList.remove("in"), 1700);
   }
 
+  /** Reports the outcome to screen readers; resolves false when the browser refuses. */
+  async function copyText(text: string, name: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      status.textContent = `Couldn't copy ${name}`;
+
+      return false;
+    }
+
+    status.textContent = `Copied ${name}`;
+
+    return true;
+  }
+
   section.addEventListener("click", async (ev) => {
     const chip = (ev.target as Element).closest<HTMLButtonElement>("[data-copy-chip]");
 
     if (chip) {
       const value = chip.dataset.copyChip!;
+      const copied = await copyText(value, value);
 
-      await navigator.clipboard.writeText(value);
-      chip.classList.add("copied");
-      status.textContent = `Copied ${value}`;
-      setTimeout(() => chip.classList.remove("copied"), 1300);
+      chip.querySelector(".pop-tip")!.textContent = copied ? "Copied!" : "Couldn't copy";
+      chip.classList.add("tipped");
+      setTimeout(() => chip.classList.remove("tipped"), 1300);
 
       return;
     }
@@ -169,12 +184,13 @@ npm run build:ff`;
   const copy = section.querySelector<HTMLButtonElement>("[data-copy]")!;
 
   copy.addEventListener("click", async () => {
-    await navigator.clipboard.writeText(
+    const copied = await copyText(
       section.querySelector("[data-commands]")!.textContent!,
+      "build commands",
     );
 
-    copy.textContent = "Copied";
-    status.textContent = "Copied build commands";
+    if (copied) showStamp("COPIED!");
+    copy.textContent = copied ? "Copied" : "Couldn't copy";
     setTimeout(() => (copy.textContent = "Copy commands"), 1600);
   });
 </script>
@@ -338,7 +354,7 @@ npm run build:ff`;
       transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
-  .copy-chip.copied .pop-tip {
+  .copy-chip.tipped .pop-tip {
     opacity: 1;
     transform: translateX(-50%) translateY(0) scale(1);
   }
