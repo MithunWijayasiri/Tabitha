@@ -137,7 +137,9 @@ export const sessions = (() => {
 
       // Every view opens on the current session; selectionId only keeps open views in step.
       // Reset before the list renders, so a click made while it loads still wins.
-      settings.changeSetting("selectionId", "current");
+      if (get(settings).selectionId !== "current") {
+        settings.changeSetting("selectionId", "current");
+      }
 
       await sessionStore.iterateSessions("dateSaved", set, 50);
 

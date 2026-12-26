@@ -119,6 +119,21 @@ describe("load", () => {
     expect(get(settings).selectionId).toBe("current");
   });
 
+  it("skips writing selectionId when it is already current", async () => {
+    vi.mocked(browser.storage.local.get).mockImplementation(async (keys) => ({
+      ...(keys as object),
+      "tabitha.selectionId": "current",
+    }));
+
+    const { sessions, settings } = await loadStores();
+
+    expect(get(sessions.selection).id).toBe("current");
+    expect(get(settings).selectionId).toBe("current");
+    expect(browser.storage.local.set).not.toHaveBeenCalledWith(
+      expect.objectContaining({ "tabitha.selectionId": "current" }),
+    );
+  });
+
   it("finishes and reports the error when the list cannot be read", async () => {
     mocks.iterateSessions.mockRejectedValue(new Error("corrupt"));
 
