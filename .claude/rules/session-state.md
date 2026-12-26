@@ -23,6 +23,8 @@ Each context (background, popup, full view, options) has its own copy of the sto
 
 Undo of a tab/window removal writes through `sessionStore.revertSession`, which compares the whole stored record in the write transaction: another view's change can land before its message does, and `replaceTag` leaves `dateModified` alone.
 
+Undo of a tab closed in the current session reopens its address (`reopenTab`), so page history is lost. `browser.sessions.restore` would keep it, but needs the `sessions` permission, whose new warning disables the extension on update until re-approved.
+
 ## Write queue
 
 Every `sessions` mutation goes through one FIFO queue (`createSerializer`, `serialize.ts`); background has its own instance.

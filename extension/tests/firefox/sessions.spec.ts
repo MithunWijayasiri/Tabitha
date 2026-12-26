@@ -321,6 +321,81 @@ test("closing a window from the current session asks first", async ({
   await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Alpha"]);
 });
 
+test("Undo reopens a tab closed from the current session", async ({ app }) => {
+  await app.openPages("Alpha", "Beta", "Gamma");
+  await app.openExtension(FULL_VIEW);
+  await app.run(
+    `return browser.windows.create({ url: arguments[0] }).then(() => true)`,
+    app.server.url("Delta"),
+  );
+  await app.waitForCurrentSession(4);
+
+  const urls = async () =>
+    (await app.windows()).map(({ tabs }) => tabs.map(({ url }) => url));
+  const closeTab = async (name: string) => {
+    const row = `//li[a[normalize-space()="${name}"]]`;
+
+    await app.hover(By.xpath(row));
+    await app.click(By.xpath(`${row}//button[@aria-label="Close tab"]`));
+  };
+  const status = async () => (await app.texts('footer [role="status"]')).join();
+  const all = ["Alpha", "Beta", "Gamma", "Delta"];
+
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(all);
+  const before = await urls();
+
+  await closeTab("Beta");
+  await expect.poll(status).toContain("Tab closed");
+  await expect
+    .poll(() => app.texts(TAB_LINKS))
+    .toEqual(["Alpha", "Gamma", "Delta"]);
+  await app.click(undoButton);
+  await expect.poll(status).toContain("Tab restored");
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(all);
+  expect(await urls()).toEqual(before);
+
+  // Its window closes with it.
+  await closeTab("Delta");
+  await expect
+    .poll(() => app.texts(TAB_LINKS))
+    .toEqual(["Alpha", "Beta", "Gamma"]);
+  expect(await app.windows()).toHaveLength(1);
+  await app.click(undoButton);
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(all);
+  await expect.poll(urls).toEqual(before);
+});
+
+test("Undo reports a closed tab Firefox refuses to reopen", async ({ app }) => {
+  await app.openPages("Alpha", "Beta");
+  // Extensions may not open privileged about: pages.
+  await app.driver.get("about:support");
+  const view = await app.openExtension(FULL_VIEW);
+  await app.waitForCurrentSession(2);
+
+  const failToReopen = async () => {
+    const row = '//li[a[starts-with(@href, "about:support")]]';
+
+    await app.hover(By.xpath(row));
+    await app.click(By.xpath(`${row}//button[@aria-label="Close tab"]`));
+    await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Alpha"]);
+    await app.click(undoButton);
+    await expect
+      .poll(async () => (await app.texts('[role="alert"]')).join())
+      .toContain("Undo failed");
+    await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Alpha"]);
+  };
+
+  await failToReopen();
+
+  // No blank window stays behind when the tab's own window is gone.
+  await app.driver.switchTo().newWindow("window");
+  await app.driver.get("about:support");
+  await app.driver.switchTo().window(view);
+  await app.waitForCurrentSession(2);
+  await failToReopen();
+  await expect.poll(async () => (await app.windows()).length).toBe(1);
+});
+
 test("the toolbar popup shows the saved sessions", async ({ app }) => {
   await app.openPages("Alpha");
   await app.openExtension(FULL_VIEW);

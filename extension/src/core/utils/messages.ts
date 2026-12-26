@@ -20,6 +20,8 @@ export type Message =
   | { message: "sessionsReload"; reselect?: boolean }
   | { message: "openWindow"; window: BrowserWindow; discarded?: boolean }
   | { message: "openTab"; tab: BrowserTab; discarded?: boolean }
+  /* `window` holds only the closed tab. Resolves to whether it was reopened. */
+  | { message: "reopenTab"; window: BrowserWindow; index: number }
   | { message: "restoreSession"; session: Session; discarded?: boolean }
   | {
       message: "restoreIntoWindow";

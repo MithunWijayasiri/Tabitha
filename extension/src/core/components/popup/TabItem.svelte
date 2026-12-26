@@ -96,10 +96,7 @@
       icon={current ? "close" : "delete"}
       title={current ? "Close tab" : "Remove from session"}
       class="hidden text-base text-ink-muted hover:text-danger group-hover:block group-focus-within:block"
-      on:click={() => {
-        if (current && tab.id) browser.tabs.remove(tab.id);
-        else dispatch("delete", tab);
-      }}
+      on:click={() => dispatch("delete", tab)}
     />
   </li>
 {/if}

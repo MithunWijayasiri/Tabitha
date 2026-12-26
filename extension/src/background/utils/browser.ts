@@ -23,7 +23,7 @@ export async function openInNewWindow(
   window: BrowserWindow,
   discarded?: boolean,
 ) {
-  if (!window.tabs?.length) return;
+  if (!window.tabs?.length) return false;
 
   if (!isFirefox && window.state === "normal") {
     /**
@@ -88,13 +88,28 @@ export async function openInNewWindow(
     if (await createTab(tab, windowId, discarded)) restored = true;
   }
 
-  if (placeholderId === undefined || !restored) return;
+  if (placeholderId === undefined) return restored;
 
+  // With no tab restored this closes the window: a blank one is of no use.
   try {
     await browser.tabs.remove(placeholderId);
   } catch (error) {
     log.error("failed to remove the placeholder tab:", error);
   }
+
+  return restored;
+}
+
+/** Undoes closing the one tab in `window`, which is gone too if that was its last. */
+export async function reopenTab(window: BrowserWindow, index: number) {
+  // Inactive: a tab switch closes the toolbar popup.
+  const tab = { ...window.tabs![0]!, active: false };
+
+  const open = await browser.windows.get(window.id!).catch(() => undefined);
+
+  if (!open) return openInNewWindow({ ...window, tabs: [tab] });
+
+  return Boolean(await createTab(tab, window.id, false, index));
 }
 
 export async function openSession(session: Session, discarded?: boolean) {
@@ -138,6 +153,7 @@ export async function createTab(
   tab: BrowserTab,
   windowId?: number,
   discarded?: boolean,
+  index?: number,
 ) {
   const {
     url,
@@ -167,6 +183,7 @@ export async function createTab(
       url: lazyUrl,
       active,
       windowId: windowId ?? tab.windowId,
+      index,
       pinned,
       ...(isFirefox && {
         // Firefox rejects a pinned tab created discarded.

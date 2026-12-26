@@ -3,6 +3,7 @@ import {
   createTab,
   openInNewWindow,
   openSession,
+  reopenTab,
   restoreSessionIntoWindow,
 } from "./utils/browser";
 import { sessionStore } from "@/core/utils/database";
@@ -162,6 +163,10 @@ browser.runtime.onMessage.addListener((request: unknown) => {
     case "openTab": {
       createTab(message.tab, undefined, message.discarded);
       break;
+    }
+
+    case "reopenTab": {
+      return reopenTab(message.window, message.index);
     }
 
     case "restoreSession": {
