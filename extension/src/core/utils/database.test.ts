@@ -192,6 +192,7 @@ describe("write methods settle with their transaction", () => {
     ["saveSessions", () => sessionStore.saveSessions([session])],
     ["updateSession", () => sessionStore.updateSession(session)],
     ["patchSession", () => sessionStore.patchSession("a" as UUID, {})],
+    ["revertSession", () => sessionStore.revertSession(session, session)],
     ["replaceTag", () => sessionStore.replaceTag("Old", "New")],
     [
       "deleteSession",
@@ -311,6 +312,52 @@ describe("patchSession", () => {
     });
 
     expect(patched).toBeUndefined();
+    expect(sessionsPut).not.toHaveBeenCalled();
+    expect(summariesPut).not.toHaveBeenCalled();
+  });
+});
+
+describe("revertSession", () => {
+  const removed = {
+    id: "a",
+    title: "A",
+    tag: "Work",
+    windows: [{ id: 1, tabs: [] }],
+  } as unknown as Session;
+
+  const previous = {
+    ...removed,
+    windows: [...removed.windows, { id: 2, tabs: [] }],
+  } as unknown as Session;
+
+  function fakeDb(stored?: Session) {
+    const sessionsPut = vi.fn(async () => {});
+    const summariesPut = vi.fn(async () => {});
+
+    fakeWriteStores(
+      { get: vi.fn(async () => stored), put: sessionsPut },
+      { put: summariesPut },
+    );
+
+    return { sessionsPut, summariesPut };
+  }
+
+  it("writes the earlier record while the stored one is untouched", async () => {
+    const { sessionsPut, summariesPut } = fakeDb(structuredClone(removed));
+
+    expect(await sessionStore.revertSession(removed, previous)).toBe(true);
+    expect(sessionsPut).toHaveBeenCalledWith(previous);
+    expect(summariesPut).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["was renamed", { ...removed, title: "Renamed" }],
+    ["was retagged", { ...removed, tag: "Play" }],
+    ["was deleted", undefined],
+  ])("writes nothing when the session %s", async (_, stored) => {
+    const { sessionsPut, summariesPut } = fakeDb(stored);
+
+    expect(await sessionStore.revertSession(removed, previous)).toBe(false);
     expect(sessionsPut).not.toHaveBeenCalled();
     expect(summariesPut).not.toHaveBeenCalled();
   });

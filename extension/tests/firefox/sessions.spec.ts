@@ -241,6 +241,55 @@ test("Undo brings back a removed tab and window", async ({ app }) => {
   await expect.poll(() => app.texts(TAB_LINKS)).toEqual(all);
 });
 
+test("Undo leaves alone a session another view has changed", async ({
+  app,
+}) => {
+  await app.openPages("Alpha", "Beta");
+  await app.openExtension(FULL_VIEW);
+  await app.saveSession("Work");
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Alpha", "Beta"]);
+
+  const alpha = '//li[a[normalize-space()="Alpha"]]';
+
+  await app.hover(By.xpath(alpha));
+  await app.click(
+    By.xpath(`${alpha}//button[@aria-label="Remove from session"]`),
+  );
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Beta"]);
+  await app.find(undoButton);
+
+  // Written without a message: the gap before another view's one arrives.
+  await app.run(
+    `return new Promise((resolve, reject) => {
+       const request = indexedDB.open("tabitha");
+
+       request.onsuccess = () => {
+         const tx = request.result.transaction(
+           ["sessions", "summaries"], "readwrite");
+
+         for (const name of ["sessions", "summaries"]) {
+           const store = tx.objectStore(name);
+
+           store.getAll().onsuccess = ({ target }) =>
+             store.put({ ...target.result[0], title: "Renamed elsewhere" });
+         }
+
+         tx.oncomplete = () => resolve(true);
+         tx.onerror = () => reject(tx.error);
+       };
+     })`,
+  );
+  await app.click(undoButton);
+  await expect
+    .poll(async () => (await app.texts('[role="alert"]')).join())
+    .toContain("Undo skipped");
+
+  await app.driver.navigate().refresh();
+  await expect.poll(() => app.sessionTitles()).toEqual(["Renamed elsewhere"]);
+  await app.click(sessionRow("Renamed elsewhere"));
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Beta"]);
+});
+
 test("closing a window from the current session asks first", async ({
   app,
 }) => {

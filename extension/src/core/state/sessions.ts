@@ -587,14 +587,29 @@ export const sessions = (() => {
     notification.success("Session restored");
   }
 
-  async function undoRemoveTabs(snapshot: Session, removed: "Tab" | "Window") {
+  async function undoRemoveTabs(
+    snapshot: Session,
+    written: Session,
+    removed: "Tab" | "Window",
+  ) {
+    let reverted = false;
+
     const restored = await restoreSnapshot(
       snapshot,
-      (session) => sessionStore.updateSession(session),
-      () => undoRemoveTabs(snapshot, removed),
+      async (session) => {
+        reverted = await sessionStore.revertSession(written, session);
+      },
+      () => undoRemoveTabs(snapshot, written, removed),
     );
 
     if (!restored) return;
+
+    // Another view's change can be stored before its message arrives here.
+    if (!reverted)
+      return notification.error(
+        "Undo skipped",
+        "The session changed in another view",
+      );
 
     const summary = toSummary(snapshot);
 
@@ -692,6 +707,8 @@ export const sessions = (() => {
 
     // Emptying the session deletes it instead, which offers its own Undo.
     await put(target, () => {
+      const written = structuredClone(target);
+
       lastDeleted.remember(before);
 
       notification.set({
@@ -700,7 +717,7 @@ export const sessions = (() => {
         duration: 7000,
         action: {
           label: "Undo",
-          run: () => queued(() => undoRemoveTabs(before, removed)),
+          run: () => queued(() => undoRemoveTabs(before, written, removed)),
         },
       });
     });

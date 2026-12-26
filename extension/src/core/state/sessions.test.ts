@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   deleteSessions: vi.fn(),
   saveSession: vi.fn(),
   updateSession: vi.fn(),
+  revertSession: vi.fn(),
   count: vi.fn(),
 }));
 
@@ -103,6 +104,7 @@ beforeEach(() => {
   vi.stubGlobal("__EXT_VER__", "0.0.0");
 
   mocks.sendMessage.mockResolvedValue(undefined);
+  mocks.revertSession.mockResolvedValue(true);
   mocks.iterateSessions.mockImplementation(
     async (_index: string, callback: (list: SessionSummary[]) => void) =>
       callback([a, b]),
@@ -308,7 +310,10 @@ describe("undo of a tab or window removal", () => {
     const selected = get(sessions.selection);
     expect(titles(selected)).toEqual([["one", "two"], ["three"]]);
     expect(selected.dateModified).toBe(1);
-    expect(mocks.updateSession).toHaveBeenLastCalledWith(selected);
+    // Expects the record as the removal wrote it, and puts back the earlier one.
+    const [written, previous] = mocks.revertSession.mock.lastCall!;
+    expect(titles(written)).toEqual([["one"], ["three"]]);
+    expect(previous).toBe(selected);
     expect(get(sessions)[0]).toMatchObject({ id: "a", tabsNumber: 3 });
     expect(get(notification).msg).toBe("Tab restored");
     expect(broadcasts().at(-1)).toMatchObject({ message: "sessionUpdated" });
@@ -333,7 +338,7 @@ describe("undo of a tab or window removal", () => {
     await undo.run();
 
     expect(get(sessions.selection).id).toBe("b");
-    expect(titles(mocks.updateSession.mock.lastCall![0])).toEqual([
+    expect(titles(mocks.revertSession.mock.lastCall![1])).toEqual([
       ["one", "two"],
       ["three"],
     ]);
@@ -344,7 +349,7 @@ describe("undo of a tab or window removal", () => {
     const { sessions, notification } = await selectTwoWindows();
 
     await sessions.removeTab(1);
-    mocks.updateSession.mockRejectedValueOnce(new Error("quota"));
+    mocks.revertSession.mockRejectedValueOnce(new Error("quota"));
     await get(notification).action!.run();
 
     expect(get(notification).action!.label).toBe("Retry");
@@ -366,7 +371,22 @@ describe("undo of a tab or window removal", () => {
     );
     await get(notification).action!.run();
 
-    expect(mocks.updateSession).toHaveBeenCalledTimes(1);
+    expect(mocks.revertSession).not.toHaveBeenCalled();
+  });
+
+  it("leaves a session alone that changed before its message arrived", async () => {
+    const { sessions, notification } = await selectTwoWindows();
+
+    await sessions.removeTab(0);
+    mocks.sendMessage.mockClear();
+    mocks.revertSession.mockResolvedValueOnce(false);
+    await get(notification).action!.run();
+
+    expect(get(notification).msg).toBe("Undo skipped");
+    expect(get(notification).action).toBeUndefined();
+    expect(get(sessions.selection).windows).toHaveLength(1);
+    expect(get(sessions)[0]!.windowsNumber).toBe(1);
+    expect(broadcasts()).toEqual([]);
   });
 
   it("offers no undo when the removal was not stored", async () => {
@@ -399,7 +419,9 @@ describe("undo of a tab or window removal", () => {
     await undo.run();
 
     expect(get(sessions.selection).tabsNumber).toBe(3);
-    expect(mocks.updateSession).toHaveBeenCalledTimes(2);
+    // The removal and its undo; the repeat wrote nothing.
+    expect(mocks.updateSession).toHaveBeenCalledTimes(1);
+    expect(mocks.revertSession).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -344,6 +344,68 @@ test("Undo brings back a removed tab and window", async ({
   await expect(links).toHaveText(["Alpha", "Beta", "Gamma"]);
 });
 
+test("Undo leaves alone a session another view has changed", async ({
+  view,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha", "Beta");
+  await openView();
+
+  const rows = sessionRows(view);
+  const links = view.getByRole("link");
+
+  await expect(links).toHaveText(["Alpha", "Beta"]);
+  await view.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(view.getByText(/^Saved /)).toBeVisible();
+
+  // last(): the window's list item contains the link too.
+  const beta = view
+    .getByRole("listitem")
+    .filter({ has: view.getByRole("link", { name: "Beta" }) })
+    .last();
+
+  await beta.hover();
+  await beta.getByRole("button", { name: "Remove from session" }).click();
+  await expect(view.getByRole("status")).toContainText("Tab removed");
+
+  // Written without a message: the gap before another view's one arrives.
+  await view.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("tabitha");
+
+        request.onsuccess = () => {
+          const tx = request.result.transaction(
+            ["sessions", "summaries"],
+            "readwrite",
+          );
+
+          for (const name of ["sessions", "summaries"]) {
+            const store = tx.objectStore(name);
+
+            store.getAll().onsuccess = (event) => {
+              const [record] = (event.target as IDBRequest).result;
+
+              store.put({ ...record, title: "Renamed elsewhere" });
+            };
+          }
+
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+  );
+  await view.getByRole("button", { name: "Undo" }).click();
+
+  await expect(view.getByRole("alert")).toContainText("Undo skipped");
+
+  await view.reload();
+
+  await expect(rows.getByRole("heading")).toHaveText("Renamed elsewhere");
+  await expect(rows).toContainText("1 window · 1 tab");
+});
+
 test("asks before closing a window from the current session", async ({
   view,
   server,

@@ -162,6 +162,28 @@ class SessionStore {
     ]);
   }
 
+  /**
+   * Writes `previous` back only while the stored record is still `expected`, checked in
+   * the same transaction; `false` when it was changed or deleted since.
+   */
+  async revertSession(expected: Session, previous: Session) {
+    const db = await this.db;
+    const tx = db.transaction(["sessions", "summaries"], "readwrite");
+    const sessionsStore = tx.objectStore("sessions");
+    const stored = await sessionsStore.get(previous.id as UUID);
+
+    // The whole record: a tag rename leaves dateModified alone.
+    if (JSON.stringify(stored) !== JSON.stringify(expected)) return false;
+
+    await Promise.all([
+      sessionsStore.put(previous),
+      tx.objectStore("summaries").put(toSummary(previous)),
+      tx.done,
+    ]);
+
+    return true;
+  }
+
   /** Merges `fields` into the stored record in one transaction; `undefined` when it no longer exists. */
   async patchSession(id: UUID, fields: Partial<Session>) {
     const db = await this.db;
