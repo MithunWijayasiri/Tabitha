@@ -692,6 +692,29 @@ export const sessions = (() => {
     return false;
   }
 
+  // Re-reads the selection without claiming a request: a selection still hydrating must win.
+  async function refreshSelection() {
+    const id = get(selection)?.id;
+
+    if (!id || id === "current") return;
+
+    const request = selecting;
+    const summary = get({ subscribe }).find((session) => session.id === id);
+
+    let session: Session | undefined;
+
+    try {
+      if (summary) session = await sessionStore.hydrate(summary);
+    } catch (error) {
+      log.error("refresh failed:", error);
+    }
+
+    if (request !== selecting || get(selection)?.id !== id) return;
+
+    if (session) selection.set(session);
+    else fallBackToCurrent();
+  }
+
   function onMessage(request: unknown) {
     const message = request as Message;
 
@@ -722,8 +745,7 @@ export const sessions = (() => {
         return next;
       });
 
-      if (get(selection)?.id === message.session.id)
-        selectById(message.session.id);
+      if (get(selection)?.id === message.session.id) refreshSelection();
     } else if (message.message === "sessionsDeleted") {
       lastDeleted.clear();
 
@@ -749,7 +771,7 @@ export const sessions = (() => {
           if (!selected || selected.id === "current") return;
 
           if (message.reselect) {
-            selectById(selected.id);
+            refreshSelection();
             return;
           }
 
