@@ -1,6 +1,6 @@
 import { defineConfig } from "vite";
-import { dir, isDEV } from "./tools/constants.ts";
-import { sharedConfig } from "./vite.config.ts";
+import { dir, isDEV } from "./constants.ts";
+import { sharedConfig } from "../vite.config.ts";
 import { resolve } from "path";
 
 // https://vitejs.dev/config/

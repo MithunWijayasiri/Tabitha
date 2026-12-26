@@ -6,10 +6,10 @@ Read before touching `tools/`, either vite config, or the manifest.
 
 Two outputs into `dist/chrome/` (Chromium) or `dist/firefox/` (Firefox), run in parallel via `npm-run-all2` (`run-p`):
 
-| Step               | Config                      | Produces                                                                   |
-| ------------------ | --------------------------- | -------------------------------------------------------------------------- |
-| `build-web`        | `vite.config.ts`            | `popup` / `options` / `discarded` HTML + Svelte bundles + `manifest.json` |
-| `build-background` | `vite.config.background.ts` | `src/background/background.js`, **IIFE**, single entry                     |
+| Step               | Config                            | Produces                                                                   |
+| ------------------ | --------------------------------- | -------------------------------------------------------------------------- |
+| `build-web`        | `vite.config.ts`                  | `popup` / `options` / `discarded` HTML + Svelte bundles + `manifest.json` |
+| `build-background` | `tools/vite.config.background.ts` | `src/background/background.js`, **IIFE**, single entry                     |
 
 `tools/manifestPlugin.ts` attaches only to `build-web`; writes the manifest at `buildStart` from `tools/buildManifest.ts`. The only manifest writer.
 

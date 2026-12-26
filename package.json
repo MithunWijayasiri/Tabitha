@@ -39,10 +39,19 @@
     "node": "22.x"
   },
   "name": "tabitha",
+  "prettier": {
+    "plugins": [
+      "prettier-plugin-svelte"
+    ],
+    "printWidth": 80,
+    "semi": true,
+    "singleQuote": false,
+    "trailingComma": "all"
+  },
   "private": true,
   "scripts": {
     "build": "npm run clean:chrome && cross-env NODE_ENV=production run-p build-background build-web",
-    "build-background": "vite build -c vite.config.background.ts",
+    "build-background": "vite build -c tools/vite.config.background.ts",
     "build-web": "vite build",
     "build:ff": "npm run clean:ff && cross-env NODE_ENV=production TARGET=firefox run-p build-background build-web",
     "check": "svelte-check --tsconfig ./tsconfig.json",
