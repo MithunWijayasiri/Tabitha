@@ -122,6 +122,14 @@ describe("saveSession", () => {
     }
   });
 
+  it("announces the save before the guard write", async () => {
+    const ports = makePorts();
+
+    await createSaveSession(ports)({ source: "autosave", title: "Autosave" });
+
+    expect(ports.notify).toHaveBeenCalledBefore(vi.mocked(ports.setStorage));
+  });
+
   it("fills id and dateSaved for a window-scoped save", async () => {
     const ports = makePorts({
       getTabs: vi.fn(

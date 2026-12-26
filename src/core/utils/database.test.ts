@@ -103,6 +103,15 @@ describe("iterateSessions", () => {
     expect(total).toBe(3);
   });
 
+  it("publishes an empty list for an empty store", async () => {
+    fakeDb(0, []);
+    const callback = vi.fn();
+
+    await sessionStore.iterateSessions("dateSaved", callback);
+
+    expect(callback).toHaveBeenCalledExactlyOnceWith([]);
+  });
+
   it("reverses summaries when direction is prev", async () => {
     fakeDb(2, [a, b]);
     const callback = vi.fn();

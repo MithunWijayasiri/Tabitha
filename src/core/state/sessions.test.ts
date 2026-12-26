@@ -382,6 +382,64 @@ describe("incoming delta messages", () => {
   });
 });
 
+describe("refreshing the selected session", () => {
+  it.each([
+    ["sessionUpdated", { message: "sessionUpdated", session: a }],
+    ["sessionsReload", { message: "sessionsReload", reselect: true }],
+  ])("does not supersede a pending selection on %s", async (_, message) => {
+    const { sessions } = await loadStores();
+
+    await sessions.selection.select(a);
+    mocks.sendMessage.mockClear();
+
+    let finishB!: () => void;
+
+    mocks.hydrate.mockImplementationOnce(
+      (summary: SessionSummary) =>
+        new Promise((resolve) => {
+          finishB = () => resolve({ ...summary, windows: [] });
+        }),
+    );
+
+    const selecting = sessions.selection.select(b);
+    getMessageListener()(message, {}, () => {});
+    await vi.waitFor(() => expect(mocks.hydrate).toHaveBeenCalledTimes(3));
+    finishB();
+    await selecting;
+
+    expect(get(sessions.selection).id).toBe("b");
+    expect(broadcasts()).toEqual([
+      { message: "selectionChanged", selectedId: "b" },
+    ]);
+  });
+
+  it("drops a refresh that lands after a newer selection", async () => {
+    const { sessions } = await loadStores();
+
+    await sessions.selection.select(a);
+
+    let finishRefresh!: () => void;
+
+    mocks.hydrate.mockImplementationOnce(
+      (summary: SessionSummary) =>
+        new Promise((resolve) => {
+          finishRefresh = () => resolve({ ...summary, windows: [] });
+        }),
+    );
+
+    getMessageListener()(
+      { message: "sessionUpdated", session: a },
+      {},
+      () => {},
+    );
+    await sessions.selection.select(b);
+    finishRefresh();
+    await Promise.resolve();
+
+    expect(get(sessions.selection).id).toBe("b");
+  });
+});
+
 describe("filtered", () => {
   it("stays empty when the sort changes after a query without matches", async () => {
     const { filtered, filterOptions } = await loadStores();

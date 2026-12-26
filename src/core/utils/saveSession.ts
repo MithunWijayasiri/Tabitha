@@ -134,17 +134,18 @@ export function createSaveSession(ports: SaveSessionPorts) {
 
     await ports.persist(generated);
 
+    // Sent right behind the commit: a later "delete all" must not be overtaken by this save.
+    const notified = ports.notify(generated).catch((error) => {
+      // The session is stored: rejecting would report a failed save.
+      log.error("notify failed after save:", error);
+    });
+
     if (guardKey === "lastAutoSaved")
       await ports.setStorage({ lastAutoSaved: signature });
     else if (guardKey === "lastSaved")
       await ports.setStorage({ lastSaved: { id: generated.id, signature } });
 
-    try {
-      await ports.notify(generated);
-    } catch (error) {
-      // The session is stored: rejecting would report a failed save.
-      log.error("notify failed after save:", error);
-    }
+    await notified;
 
     return { status: "saved", session: generated };
   };
