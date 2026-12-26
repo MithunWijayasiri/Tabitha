@@ -37,7 +37,7 @@ npm run format       # prettier --write
 
 ## Build
 
-Landing page: `sites/`, a separate Astro project with its own `package.json` and lockfile (design rules `docs/DESIGN.md`; `npm run dev` / `npm run build` from `sites/`). Root `check` and ESLint skip it; its `build` type-checks. Deployed by `.github/workflows/pages.yml` on push to `main` touching `sites/**`, `keymap.ts` or `public/icons/**` (the page renders both) or the workflow (other pushes don't redeploy), or via manual `workflow_dispatch`.
+Landing page: `sites/`, a separate Astro project with its own `package.json` and lockfile (design rules `docs/DESIGN.md`; `npm run dev` / `npm run build` from `sites/`). Root `check` and ESLint skip it; its `build` type-checks. Deployed by `.github/workflows/pages.yml` on push to `main` touching `sites/**`, `keymap.ts` or `public/icons/**` (the page renders both) or the workflow (other pushes don't redeploy), after each `Release` workflow run (download links are read from the latest non-pre-release at build time), or via manual `workflow_dispatch` (needed after promoting a pre-release by hand).
 
 Read `docs/BUILD.md` before touching `tools/`, either vite config, or the manifest. Branding lives in `tools/constants.ts`, not the UI.
 

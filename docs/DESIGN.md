@@ -69,4 +69,4 @@ Keylines 3-4px ink. Shadows hard, no blur. Exception: glow on lit bulbs.
 - Plain words, short sentences. Every claim must match the code: permissions → `tools/constants.ts`.
 - Tabitha doesn't close tabs on save → hero keeps save and close as separate steps.
 - No invented users, reviews or numbers. Example sessions live in `src/data/sessions.ts`.
-- `version` in `src/data/product.ts` = newest published release, bumped after publishing.
+- Never print a version number. `src/data/product.ts` reads the newest release's download links at build time.
