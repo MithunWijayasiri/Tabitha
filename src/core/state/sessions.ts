@@ -84,9 +84,29 @@ export const sessions = (() => {
         events.changed();
       });
 
-      browser.windows.onFocusChanged.addListener(events.changed);
+      const trackedTabFields = [
+        "url",
+        "title",
+        "favIconUrl",
+        "pinned",
+        "discarded",
+        "mutedInfo",
+        "groupId",
+        "isInReaderMode",
+      ];
+
+      const onFocusChanged = (windowId: number) => {
+        if (windowId !== browser.windows.WINDOW_ID_NONE) events.changed();
+      };
+
+      const onUpdated = (_tabId: number, changeInfo: object) => {
+        if (trackedTabFields.some((field) => field in changeInfo))
+          events.changed();
+      };
+
+      browser.windows.onFocusChanged.addListener(onFocusChanged);
       browser.tabs.onCreated.addListener(events.changed);
-      browser.tabs.onUpdated.addListener(events.changed);
+      browser.tabs.onUpdated.addListener(onUpdated);
       browser.tabs.onActivated.addListener(events.changed);
       browser.tabs.onMoved.addListener(events.changed);
       browser.tabs.onDetached.addListener(events.changed);
@@ -94,9 +114,9 @@ export const sessions = (() => {
 
       return () => {
         unsubscribe();
-        browser.windows.onFocusChanged.removeListener(events.changed);
+        browser.windows.onFocusChanged.removeListener(onFocusChanged);
         browser.tabs.onCreated.removeListener(events.changed);
-        browser.tabs.onUpdated.removeListener(events.changed);
+        browser.tabs.onUpdated.removeListener(onUpdated);
         browser.tabs.onActivated.removeListener(events.changed);
         browser.tabs.onMoved.removeListener(events.changed);
         browser.tabs.onDetached.removeListener(events.changed);
@@ -137,7 +157,9 @@ export const sessions = (() => {
 
       // Every view opens on the current session; selectionId only keeps open views in step.
       // Reset before the list renders, so a click made while it loads still wins.
-      settings.changeSetting("selectionId", "current");
+      if (get(settings).selectionId !== "current") {
+        settings.changeSetting("selectionId", "current");
+      }
 
       await sessionStore.iterateSessions("dateSaved", set, 50);
 

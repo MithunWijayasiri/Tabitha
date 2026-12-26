@@ -102,6 +102,7 @@ export function createSaveSession(ports: SaveSessionPorts) {
           { pinned, url },
           // Background saves have no window of their own: they always cover every window.
           source === "popup" && currentWindowOnly,
+          compressOptions,
         );
 
     if (!session.tabsNumber) return { status: "empty" };

@@ -197,6 +197,33 @@ describe("createCurrentSessionReader", () => {
     expect(select).not.toHaveBeenCalled();
   });
 
+  it("reads immediately on initial visible boot and debounces subsequent visibility changes", async () => {
+    vi.useFakeTimers();
+
+    let visible = true;
+
+    const { read, ready, visibilityChange } = harness({
+      visible: () => visible,
+    });
+
+    expect(read).toHaveBeenCalledTimes(1);
+
+    await ready;
+    read.mockClear();
+
+    visible = false;
+    visibilityChange();
+
+    visible = true;
+    visibilityChange();
+
+    expect(read).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it("attaches the listeners only while the view is visible", async () => {
     let visible = false;
 

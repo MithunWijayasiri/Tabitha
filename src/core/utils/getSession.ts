@@ -5,17 +5,17 @@ import type {
   CompressOptions,
 } from "@/core/types";
 import browser from "webextension-polyfill";
-import { baseUrl, compressOptions, tabAttr } from "@/core/constants/shared";
+import { baseUrl, tabAttr } from "@/core/constants/shared";
 import { compress } from "@utils/compress";
 import { decodeDiscardedUrl, isDiscardedUrl } from "@/core/utils/discardedUrl";
 
-export async function getTabs(
-  queryInfo: QueryInfo = {},
+async function processTabs(
+  rawTabs: BrowserTab[],
   options?: CompressOptions,
 ): Promise<BrowserTab[]> {
   const tabs: BrowserTab[] = [];
 
-  for (const tab of await browser.tabs.query(queryInfo)) {
+  for (const tab of rawTabs) {
     // Nothing to restore without an address.
     if (!tab.url) continue;
 
@@ -26,10 +26,29 @@ export async function getTabs(
     if (tab.url.startsWith(baseUrl)) continue;
 
     tabs.push(tab);
+  }
 
-    if (compress && tab.favIconUrl)
-      tab.favIconUrl = await compress.icon(tab.favIconUrl, options);
+  const compressor = compress;
+  if (compressor && options) {
+    const compressed = new Map<string, Promise<string>>();
 
+    await Promise.all(
+      tabs.map(async (tab) => {
+        const src = tab.favIconUrl;
+        if (!src) return;
+
+        let pending = compressed.get(src);
+        if (!pending) {
+          pending = compressor.icon(src, options);
+          compressed.set(src, pending);
+        }
+
+        tab.favIconUrl = await pending;
+      }),
+    );
+  }
+
+  for (const tab of tabs) {
     for (const prop in tab) {
       if (!tabAttr.includes(prop)) delete tab[prop as keyof BrowserTab];
     }
@@ -38,10 +57,18 @@ export async function getTabs(
   return tabs;
 }
 
+export async function getTabs(
+  queryInfo: QueryInfo = {},
+  options?: CompressOptions,
+): Promise<BrowserTab[]> {
+  return processTabs(await browser.tabs.query(queryInfo), options);
+}
+
 /** `currentWindowOnly` reads the window hosting the calling page; background has none. */
 export async function getSession(
-  queryInfo?: QueryInfo,
+  queryInfo: QueryInfo = {},
   currentWindowOnly = false,
+  options?: CompressOptions,
 ) {
   const session: Session = {
     title: "Current Session",
@@ -53,22 +80,38 @@ export async function getSession(
     tabsNumber: 0,
   };
 
-  queryInfo ??= {};
-
   const windows = currentWindowOnly
     ? [await browser.windows.getCurrent()]
     : await browser.windows.getAll();
 
+  if (!windows.length || !windows[0]) return session;
+
+  const rawTabs = await browser.tabs.query(
+    currentWindowOnly ? { ...queryInfo, windowId: windows[0].id } : queryInfo,
+  );
+
+  // windowId is stripped by processTabs because it is not in tabAttr.
+  const windowIds = new Map<BrowserTab, number | undefined>();
+  for (const tab of rawTabs) windowIds.set(tab, tab.windowId);
+
+  const tabsByWindow = new Map<number | undefined, BrowserTab[]>();
+  for (const tab of await processTabs(rawTabs, options)) {
+    const windowId = windowIds.get(tab);
+    let bucket = tabsByWindow.get(windowId);
+    if (!bucket) {
+      bucket = [];
+      tabsByWindow.set(windowId, bucket);
+    }
+    bucket.push(tab);
+  }
+
   for (const window of windows) {
-    window.tabs = await getTabs(
-      { ...queryInfo, windowId: window.id },
-      compressOptions,
-    );
+    const tabs = tabsByWindow.get(window.id);
+    if (!tabs?.length) continue;
 
-    if (!window.tabs.length) continue;
-
+    window.tabs = tabs;
     session.windows.push(window);
-    session.tabsNumber += window.tabs.length;
+    session.tabsNumber += tabs.length;
   }
 
   session.windowsNumber = session.windows.length;

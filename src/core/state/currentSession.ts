@@ -127,7 +127,9 @@ export function createCurrentSessionReader(
 
     detach ??= ports.watch({ changed: schedule, removed: handleRemoval });
 
-    schedule(); // whatever changed while hidden was never seen
+    // Boot reads right away; returning from hidden stays debounced.
+    if (started) schedule();
+    else read();
   }
 
   ports.onVisibilityChange(syncVisibility);
