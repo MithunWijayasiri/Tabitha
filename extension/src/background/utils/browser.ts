@@ -88,8 +88,9 @@ export async function openInNewWindow(
     if (await createTab(tab, windowId, discarded)) restored = true;
   }
 
-  if (placeholderId === undefined || !restored) return restored;
+  if (placeholderId === undefined) return restored;
 
+  // With no tab restored this closes the window: a blank one is of no use.
   try {
     await browser.tabs.remove(placeholderId);
   } catch (error) {

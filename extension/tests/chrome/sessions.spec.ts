@@ -498,6 +498,14 @@ test("Undo reopens a tab closed from the current session", async ({
 
   await expect(view.getByRole("alert")).toContainText("Undo failed");
   await expect(links).toHaveText(["Alpha", "Gamma", "Delta"]);
+
+  // No blank window stays behind when the tab's own window is gone.
+  await closeTab("Delta");
+  await expect(status).toContainText("Tab closed");
+  await undo.click();
+
+  await expect(view.getByRole("alert")).toContainText("Undo failed");
+  await expect.poll(() => windowUrls(view)).toHaveLength(1);
 });
 
 test("refuses to save again while nothing changed", async ({

@@ -369,19 +369,31 @@ test("Undo reports a closed tab Firefox refuses to reopen", async ({ app }) => {
   await app.openPages("Alpha", "Beta");
   // Extensions may not open privileged about: pages.
   await app.driver.get("about:support");
-  await app.openExtension(FULL_VIEW);
+  const view = await app.openExtension(FULL_VIEW);
   await app.waitForCurrentSession(2);
 
-  const row = '//li[a[starts-with(@href, "about:support")]]';
+  const failToReopen = async () => {
+    const row = '//li[a[starts-with(@href, "about:support")]]';
 
-  await app.hover(By.xpath(row));
-  await app.click(By.xpath(`${row}//button[@aria-label="Close tab"]`));
-  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Alpha"]);
-  await app.click(undoButton);
-  await expect
-    .poll(async () => (await app.texts('[role="alert"]')).join())
-    .toContain("Undo failed");
-  expect(await app.texts(TAB_LINKS)).toEqual(["Alpha"]);
+    await app.hover(By.xpath(row));
+    await app.click(By.xpath(`${row}//button[@aria-label="Close tab"]`));
+    await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Alpha"]);
+    await app.click(undoButton);
+    await expect
+      .poll(async () => (await app.texts('[role="alert"]')).join())
+      .toContain("Undo failed");
+    await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Alpha"]);
+  };
+
+  await failToReopen();
+
+  // No blank window stays behind when the tab's own window is gone.
+  await app.driver.switchTo().newWindow("window");
+  await app.driver.get("about:support");
+  await app.driver.switchTo().window(view);
+  await app.waitForCurrentSession(2);
+  await failToReopen();
+  await expect.poll(async () => (await app.windows()).length).toBe(1);
 });
 
 test("the toolbar popup shows the saved sessions", async ({ app }) => {
