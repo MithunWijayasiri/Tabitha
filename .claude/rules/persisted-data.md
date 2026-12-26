@@ -4,6 +4,7 @@ paths:
   - "extension/src/core/utils/database.ts"
   - "extension/src/core/state/settings.ts"
   - "extension/src/core/types/extension.ts"
+  - "extension/src/core/utils/backup/**"
 ---
 
 # Persisted data compatibility
@@ -22,3 +23,7 @@ Users upgrade from any earlier version, skipping versions.
 - Branches run cumulatively from the user's old version — each must handle data from every earlier branch.
 - `upgradeSessions` is passed as a bare callback — never touch `this`.
 - `favIconUrl` is stored raw; records and backups up to v0.2.0 hold it lz-string compressed → read only through `decodeFavIcon`. Not migrated: old backups need the decoder anyway.
+
+## Backups
+
+Backup files live on users' disks forever → format change bumps the version (`TBTH1` magic, `tabitha: 1`) and keeps decoding every older one.
