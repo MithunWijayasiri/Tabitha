@@ -176,7 +176,7 @@ export const sessions = (() => {
         settings.changeSetting("selectionId", "current");
       }
 
-      await sessionStore.iterateSessions("dateSaved", set, 50);
+      await sessionStore.iterateSessions("dateSaved", set);
 
       await current?.ready; // "current" holds no value until the first read lands
 
@@ -742,7 +742,7 @@ export const sessions = (() => {
     } else if (message.message === "sessionsReload") {
       lastDeleted.clear();
 
-      sessionStore.iterateSessions("dateSaved", set, 50).then(
+      sessionStore.iterateSessions("dateSaved", set).then(
         () => {
           const selected = get(selection);
 

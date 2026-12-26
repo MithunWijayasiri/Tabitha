@@ -21,11 +21,21 @@ interface DB extends DBSchema {
     key: UUID;
     indexes: { title: string; dateSaved: number; tag: string };
   };
+  summaries: {
+    value: SessionSummary;
+    key: UUID;
+    indexes: {
+      title: string;
+      dateSaved: number;
+      tag: string;
+      tagDateSaved: [string, number];
+    };
+  };
 }
 
 class SessionStore {
   private static instance: SessionStore;
-  private version = 3;
+  private version = 4;
   private dbPromise?: Promise<IDBPDatabase<DB>>;
 
   constructor() {
@@ -58,33 +68,19 @@ class SessionStore {
   async iterateSessions(
     index: keyof DB["sessions"]["indexes"] = "dateSaved",
     callback: (sessions: SessionSummary[]) => unknown,
-    maxBatch?: number | IDBKeyRange,
     direction?: IDBCursorDirection,
   ) {
-    const sessions: SessionSummary[] = [];
-
     const db = await this.db;
-    const tx = db.transaction("sessions").store.index(index);
+    const tx = db.transaction(["sessions", "summaries"], "readonly");
 
-    const totalCount = await tx.count();
-    let currentCount = 0;
-    let seen = 0;
+    const [totalCount, summaries] = await Promise.all([
+      tx.objectStore("sessions").count(),
+      tx.objectStore("summaries").index(index).getAll(),
+    ]);
 
-    maxBatch ??= totalCount;
+    if (direction === "prev" || direction === "prevunique") summaries.reverse();
 
-    for await (const cursor of tx.iterate(undefined, direction)) {
-      // A corrupt record without windows must not take the whole list down.
-      if (cursor.value.windows) sessions.push(toSummary(cursor.value));
-      else log.error("skipped corrupt session:", cursor.value.id);
-
-      currentCount++;
-      seen++;
-
-      if (currentCount === maxBatch || seen === totalCount) {
-        currentCount = 0;
-        callback(sessions);
-      }
-    }
+    callback(summaries);
 
     return totalCount;
   }
@@ -125,20 +121,30 @@ class SessionStore {
 
   async saveSession(session: Session) {
     const db = await this.db;
+    const tx = db.transaction(["sessions", "summaries"], "readwrite");
 
-    return db.add("sessions", session);
+    await Promise.all([
+      tx.objectStore("sessions").add(session),
+      tx.objectStore("summaries").add(toSummary(session)),
+      tx.done,
+    ]);
+
+    return session.id as UUID;
   }
 
   /** Adds the sessions whose id is not stored yet, in one transaction; returns those added. */
   async saveSessions(sessions: Session[]) {
     const db = await this.db;
-    const tx = db.transaction("sessions", "readwrite");
+    const tx = db.transaction(["sessions", "summaries"], "readwrite");
+    const sessionsStore = tx.objectStore("sessions");
+    const summariesStore = tx.objectStore("summaries");
     const added: Session[] = [];
 
     for (const session of sessions) {
-      if (await tx.store.getKey(session.id as UUID)) continue;
+      if (await sessionsStore.getKey(session.id as UUID)) continue;
 
-      await tx.store.add(session);
+      await sessionsStore.add(session);
+      await summariesStore.add(toSummary(session));
 
       added.push(session);
     }
@@ -150,21 +156,31 @@ class SessionStore {
 
   async updateSession(session: Session) {
     const db = await this.db;
+    const tx = db.transaction(["sessions", "summaries"], "readwrite");
 
-    return db.put("sessions", session);
+    await Promise.all([
+      tx.objectStore("sessions").put(session),
+      tx.objectStore("summaries").put(toSummary(session)),
+      tx.done,
+    ]);
   }
 
   /** Merges `fields` into the stored record in one transaction; `undefined` when it no longer exists. */
   async patchSession(id: UUID, fields: Partial<Session>) {
     const db = await this.db;
-    const tx = db.transaction("sessions", "readwrite");
-    const stored = await tx.store.get(id);
+    const tx = db.transaction(["sessions", "summaries"], "readwrite");
+    const sessionsStore = tx.objectStore("sessions");
+    const stored = await sessionsStore.get(id);
 
     if (!stored) return undefined;
 
     const patched = { ...stored, ...fields };
 
-    await Promise.all([tx.store.put(patched), tx.done]);
+    await Promise.all([
+      sessionsStore.put(patched),
+      tx.objectStore("summaries").put(toSummary(patched)),
+      tx.done,
+    ]);
 
     return patched;
   }
@@ -172,16 +188,20 @@ class SessionStore {
   /** Retags every session carrying `from` in one transaction, untagging when `to` is omitted; returns their summaries. */
   async replaceTag(from: string, to?: string) {
     const db = await this.db;
-    const tx = db.transaction("sessions", "readwrite");
+    const tx = db.transaction(["sessions", "summaries"], "readwrite");
+    const sessionsStore = tx.objectStore("sessions");
+    const summariesStore = tx.objectStore("summaries");
     const renamed: SessionSummary[] = [];
 
     // One record at a time: windows of every tagged session must not be resident together.
-    for await (const cursor of tx.store.index("tag").iterate(from)) {
+    for await (const cursor of sessionsStore.index("tag").iterate(from)) {
       const session = { ...cursor.value, tag: to };
+      const summary = toSummary(session);
 
       await cursor.update(session);
+      await summariesStore.put(summary);
 
-      renamed.push(toSummary(session));
+      renamed.push(summary);
     }
 
     await tx.done;
@@ -191,8 +211,13 @@ class SessionStore {
 
   async deleteSession(session: SessionSummary) {
     const db = await this.db;
+    const tx = db.transaction(["sessions", "summaries"], "readwrite");
 
-    return db.delete("sessions", session.id as UUID);
+    await Promise.all([
+      tx.objectStore("sessions").delete(session.id as UUID),
+      tx.objectStore("summaries").delete(session.id as UUID),
+      tx.done,
+    ]);
   }
 
   /** Every stored record, including those `iterateSessions` skips. */
@@ -206,21 +231,31 @@ class SessionStore {
   async pruneAutosaves(limit: number, keepId: Session["id"]): Promise<UUID[]> {
     const db = await this.db;
     // Counted in the deleting transaction: another context may delete one in between.
-    const tx = db.transaction("sessions", "readwrite");
+    const tx = db.transaction(["sessions", "summaries"], "readwrite");
+    const sessionsStore = tx.objectStore("sessions");
+    const summariesStore = tx.objectStore("summaries");
 
-    let excess = (await tx.store.index("tag").count("Autosave")) - limit;
+    let excess = (await summariesStore.index("tag").count("Autosave")) - limit;
 
     if (excess <= 0) return [];
 
     const deleted: UUID[] = [];
+    const range = IDBKeyRange.bound(
+      ["Autosave", -Infinity],
+      ["Autosave", Infinity],
+    );
 
-    for await (const cursor of tx.store.index("dateSaved").iterate()) {
-      const { id, tag } = cursor.value;
+    // Reads summaries only so windows are never deserialized during pruning.
+    for await (const cursor of summariesStore
+      .index("tagDateSaved")
+      .iterate(range)) {
+      const { id } = cursor.value;
 
       // By id, not date: a clock moved backwards dates the new save before the old one.
-      if (tag !== "Autosave" || id === keepId) continue;
+      if (id === keepId) continue;
 
       await cursor.delete();
+      await sessionsStore.delete(id as UUID);
       deleted.push(id as UUID);
 
       excess--;
@@ -234,8 +269,13 @@ class SessionStore {
 
   async deleteSessions() {
     const db = await this.db;
+    const tx = db.transaction(["sessions", "summaries"], "readwrite");
 
-    return db.clear("sessions");
+    await Promise.all([
+      tx.objectStore("sessions").clear(),
+      tx.objectStore("summaries").clear(),
+      tx.done,
+    ]);
   }
   async upgradeSessions(
     db: IDBPDatabase<DB>,
@@ -291,9 +331,41 @@ class SessionStore {
       ) {
         const session = cursor.value;
 
+        if (!Array.isArray(session.windows)) continue;
+
         session.sites = countSites(session.windows);
 
         cursor.update(session);
+      }
+    }
+
+    if (oldVersion < 4) {
+      const summariesStore = db.createObjectStore("summaries", {
+        keyPath: "id",
+      });
+
+      summariesStore.createIndex("title", "title", { unique: false });
+      summariesStore.createIndex("dateSaved", "dateSaved", { unique: false });
+      summariesStore.createIndex("tag", "tag", { unique: false });
+      summariesStore.createIndex("tagDateSaved", ["tag", "dateSaved"], {
+        unique: false,
+      });
+
+      if (oldVersion > 0) {
+        const sessionsStore = transaction.objectStore("sessions");
+
+        for (
+          let cursor = await sessionsStore.openCursor();
+          cursor;
+          cursor = await cursor.continue()
+        ) {
+          const session = cursor.value;
+
+          // Skip corrupt records so count() - summaries.length still reports them.
+          if (!session.windows) continue;
+
+          summariesStore.put(toSummary(session));
+        }
       }
     }
   }
