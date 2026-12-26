@@ -87,7 +87,8 @@ browser.alarms.onAlarm.addListener((alarm) => {
 // Up to v0.2.1 a tag held hand-picked background and text colours instead of a hue.
 async function migrateTags() {
   const stored: Record<string, unknown> = await getStorageItem("tags", {});
-  const tags: Settings["tags"] = {};
+  // No prototype: assigning "__proto__", a valid tag, would otherwise be lost.
+  const tags: Settings["tags"] = Object.create(null);
 
   for (const [name, value] of Object.entries(stored))
     tags[name] = typeof value === "number" ? value : tagHue(tags, name);

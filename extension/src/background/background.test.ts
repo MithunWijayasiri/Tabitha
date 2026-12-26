@@ -158,6 +158,19 @@ describe("update", () => {
     expect(tags.Work).toEqual(expect.any(Number));
   });
 
+  it("keeps a tag named __proto__", async () => {
+    await install("update", { ["__proto__"]: 215, Work: 28 });
+
+    const { "tabitha.tags": tags } = mocks.setStorage.mock.calls.find(
+      ([items]) => "tabitha.tags" in items,
+    )![0];
+
+    expect(Object.entries(tags)).toEqual([
+      ["__proto__", 215],
+      ["Work", 28],
+    ]);
+  });
+
   it("touches nothing on a fresh install", async () => {
     await install("install", undefined);
 

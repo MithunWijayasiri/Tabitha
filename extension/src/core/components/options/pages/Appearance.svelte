@@ -84,7 +84,6 @@
           type="text"
           aria-label="Custom colour code"
           placeholder="#rrggbb"
-          maxlength="7"
           spellcheck="false"
           class="field w-36 !pl-10 !text-sm font-mono {customAccent
             ? 'border-ink ring-2 ring-ink/30'

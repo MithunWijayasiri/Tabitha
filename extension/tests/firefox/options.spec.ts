@@ -375,9 +375,12 @@ test("a # code sets a custom accent, anything else is refused", async ({
   await expect.poll(value).toBe("#12ab9f");
   await expect.poll(() => app.getSetting("accentColor")).toBe("#12ab9f");
 
-  await enter("#fff");
-  await expect.poll(value).toBe("#12ab9f");
-  expect(await app.getSetting("accentColor")).toBe("#12ab9f");
+  // Too long is refused as well, not cut to a code that fits.
+  for (const refused of ["#fff", "#3c79be80"]) {
+    await enter(refused);
+    await expect.poll(value).toBe("#12ab9f");
+    expect(await app.getSetting("accentColor")).toBe("#12ab9f");
+  }
 
   await enter(Key.BACK_SPACE);
   await expect.poll(() => app.getSetting("accentColor")).toBe("");

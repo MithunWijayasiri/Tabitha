@@ -723,3 +723,41 @@ test("a tag created on a session shows its colour in the list and the pane", asy
   await expect(row).toContainText("Work");
   expect(await tags()).toEqual(created);
 });
+
+test("a session whose tag has no saved colour shows the accent", async ({
+  view,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha");
+  await openView();
+  await expect(view.getByRole("link", { name: "Alpha" })).toBeVisible();
+  await view.getByRole("button", { name: "Save", exact: true }).click();
+
+  const row = sessionRows(view);
+  const dialog = view.getByRole("dialog");
+
+  await row.hover();
+  await row.getByRole("button", { name: "Add tag" }).click();
+  // Also the name of a property every object inherits.
+  await dialog.getByRole("textbox", { name: "Name" }).fill("constructor");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(row).toContainText("constructor");
+
+  // As after importing a backup: its tags are not added to the settings.
+  await changeSettings(view, { tags: {} });
+  await expect(row).toContainText("constructor");
+
+  const accent = await view.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("i"));
+
+    probe.style.color = "hsl(var(--accent))";
+
+    return getComputedStyle(probe).color;
+  });
+
+  await expect(row.locator("span").first()).toHaveCSS(
+    "background-color",
+    accent,
+  );
+});

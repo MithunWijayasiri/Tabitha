@@ -333,6 +333,24 @@ test("each new tag gets its own colour, adjusted to the theme", async ({
   expect(await stored()).toEqual(tags);
 });
 
+// Chromium only: Firefox's storage.local drops a "__proto__" key.
+test("a tag renamed to __proto__ stays listed", async ({ view, openView }) => {
+  await openView(`${OPTIONS}#tags`);
+
+  const name = view.getByRole("textbox", { name: "Tag name", exact: true });
+
+  await view.getByRole("textbox", { name: "New tag name" }).fill("Work");
+  await view.getByRole("button", { name: "Add tag" }).click();
+  await name.fill("__proto__");
+  await view.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    view.getByRole("button", { name: "Save", exact: true }),
+  ).toHaveCount(0);
+
+  await view.reload();
+  await expect(name).toHaveValue("__proto__");
+});
+
 test("accent swatches all differ, and Default undoes a pick", async ({
   view,
   openView,
@@ -392,9 +410,12 @@ test("a # code sets a custom accent, anything else is refused", async ({
   await expect(code).toHaveValue("#12ab9f");
   await expect.poll(stored).toBe("#12ab9f");
 
-  await enter("#fff");
-  await expect(code).toHaveValue("#12ab9f");
-  expect(await stored()).toBe("#12ab9f");
+  // Too long is refused as well, not cut to a code that fits.
+  for (const refused of ["#fff", "#3c79be80"]) {
+    await enter(refused);
+    await expect(code).toHaveValue("#12ab9f");
+    expect(await stored()).toBe("#12ab9f");
+  }
 
   await view.reload();
   await expect(code).toHaveValue("#12ab9f");

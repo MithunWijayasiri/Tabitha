@@ -39,9 +39,9 @@
 
     delete tags[from];
     delete drafts[from];
-    tags[to] = hue;
 
-    settings.changeSetting("tags", tags);
+    // Not `tags[to] = hue`: that loses a tag named "__proto__".
+    settings.changeSetting("tags", { ...tags, [to]: hue });
   }
 
   function add() {

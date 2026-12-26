@@ -29,7 +29,11 @@
 
   $: isSelected = $selected?.id === session.id;
 
-  $: hue = session?.tag ? $settings.tags[session.tag] : undefined;
+  // Imported tags can be missing from the settings, and "constructor" is a valid one.
+  $: hue =
+    session?.tag && Object.hasOwn($settings.tags, session.tag)
+      ? $settings.tags[session.tag]
+      : undefined;
 
   $: band =
     hue !== undefined
