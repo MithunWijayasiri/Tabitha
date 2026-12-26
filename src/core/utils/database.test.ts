@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UUID } from "crypto";
 import type { Session, SessionSummary } from "@/core/types";
 import { sessionStore } from "./database";
@@ -49,11 +49,12 @@ function setDb(transaction: ReturnType<typeof vi.fn>) {
 function fakeWriteStores(
   sessionsStore: Record<string, unknown>,
   summariesStore: Record<string, unknown>,
+  done: Promise<void> = Promise.resolve(),
 ) {
   const transaction = vi.fn(() => ({
     objectStore: (name: "sessions" | "summaries") =>
       name === "sessions" ? sessionsStore : summariesStore,
-    done: Promise.resolve(),
+    done,
   }));
 
   setDb(transaction);
@@ -110,16 +111,6 @@ describe("iterateSessions", () => {
     await sessionStore.iterateSessions("dateSaved", callback);
 
     expect(callback).toHaveBeenCalledExactlyOnceWith([]);
-  });
-
-  it("reverses summaries when direction is prev", async () => {
-    fakeDb(2, [a, b]);
-    const callback = vi.fn();
-
-    await sessionStore.iterateSessions("dateSaved", callback, "prev");
-
-    expect(callback).toHaveBeenCalledTimes(1);
-    expect(callback).toHaveBeenCalledWith([b, a]);
   });
 });
 
@@ -186,6 +177,94 @@ describe("write paths update sessions and summaries", () => {
     expect(tx).toHaveBeenCalledWith(["sessions", "summaries"], "readwrite");
     expect(sessionsClear).toHaveBeenCalledTimes(1);
     expect(summariesClear).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("write methods settle with their transaction", () => {
+  const session = {
+    id: "a",
+    title: "A",
+    windows: [{ id: 1, tabs: [] }],
+  } as unknown as Session;
+
+  const writes: [string, () => Promise<unknown>][] = [
+    ["saveSession", () => sessionStore.saveSession(session)],
+    ["saveSessions", () => sessionStore.saveSessions([session])],
+    ["updateSession", () => sessionStore.updateSession(session)],
+    ["patchSession", () => sessionStore.patchSession("a" as UUID, {})],
+    ["replaceTag", () => sessionStore.replaceTag("Old", "New")],
+    [
+      "deleteSession",
+      () => sessionStore.deleteSession(session as unknown as SessionSummary),
+    ],
+    ["pruneAutosaves", () => sessionStore.pruneAutosaves(1, "new" as UUID)],
+    ["deleteSessions", () => sessionStore.deleteSessions()],
+  ];
+
+  function fakeStore() {
+    const request = async () => {};
+
+    return {
+      add: request,
+      put: request,
+      delete: request,
+      clear: request,
+      getKey: request,
+      get: async () => session,
+      index: () => ({
+        count: async () => 2,
+        iterate: async function* () {
+          yield { value: session, update: request, delete: request };
+        },
+      }),
+    };
+  }
+
+  function deferredDone() {
+    let complete!: () => void;
+    let abort!: (error: Error) => void;
+
+    const done = new Promise<void>((resolve, reject) => {
+      complete = resolve;
+      abort = reject;
+    });
+
+    fakeWriteStores(fakeStore(), fakeStore(), done);
+
+    return { complete, abort };
+  }
+
+  // A macrotask: every faked request has settled by then, only `done` is left.
+  const requestsSettled = () => new Promise((resolve) => setTimeout(resolve));
+
+  beforeEach(() => {
+    vi.stubGlobal("IDBKeyRange", { bound: vi.fn() });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each(writes)("%s stays pending until it completes", async (_, write) => {
+    const { complete } = deferredDone();
+    const settled = vi.fn();
+    const result = write().finally(settled);
+
+    await requestsSettled();
+    expect(settled).not.toHaveBeenCalled();
+
+    complete();
+    await result;
+  });
+
+  it.each(writes)("%s rejects when it aborts", async (_, write) => {
+    const { abort } = deferredDone();
+    const result = expect(write()).rejects.toThrow("aborted");
+
+    await requestsSettled();
+    abort(new Error("aborted"));
+
+    await result;
   });
 });
 

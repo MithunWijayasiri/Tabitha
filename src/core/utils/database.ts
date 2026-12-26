@@ -68,7 +68,6 @@ class SessionStore {
   async iterateSessions(
     index: keyof DB["sessions"]["indexes"] = "dateSaved",
     callback: (sessions: SessionSummary[]) => unknown,
-    direction?: IDBCursorDirection,
   ) {
     const db = await this.db;
     const tx = db.transaction(["sessions", "summaries"], "readonly");
@@ -77,8 +76,6 @@ class SessionStore {
       tx.objectStore("sessions").count(),
       tx.objectStore("summaries").index(index).getAll(),
     ]);
-
-    if (direction === "prev" || direction === "prevunique") summaries.reverse();
 
     callback(summaries);
 
