@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BrowserTab, BrowserWindow, Session } from "@/core/types";
+import { compressOptions } from "@/core/constants/shared";
 import { createSaveSession, type SaveSessionPorts } from "./saveSession";
 import { sessionSignature } from "./sessionSignature";
 
@@ -161,6 +162,7 @@ describe("saveSession", () => {
       expect(ports.getSession).toHaveBeenCalledWith(
         expect.anything(),
         source === "popup",
+        compressOptions,
       );
     }
   });
