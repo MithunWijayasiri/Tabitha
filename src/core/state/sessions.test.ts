@@ -30,7 +30,7 @@ vi.mock("webextension-polyfill", () => {
         onChanged: event(),
       },
     },
-    windows: { onFocusChanged: event() },
+    windows: { WINDOW_ID_NONE: -1, onFocusChanged: event() },
     tabs: {
       onCreated: event(),
       onUpdated: event(),
@@ -239,5 +239,40 @@ describe("filtered", () => {
     filterOptions.update((options) => ({ ...options, sortMethod: "oldest" }));
 
     expect(visible).toEqual([]);
+  });
+});
+
+describe("live session listeners", () => {
+  it("ignores unrelated tab updates and WINDOW_ID_NONE focus changes", async () => {
+    vi.useFakeTimers();
+
+    try {
+      const { getSession } = await import("@/core/utils/getSession");
+
+      await loadStores();
+      vi.mocked(getSession).mockClear();
+
+      const onUpdated = vi.mocked(browser.tabs.onUpdated.addListener).mock
+        .calls[0]![0];
+      const onFocusChanged = vi.mocked(
+        browser.windows.onFocusChanged.addListener,
+      ).mock.calls[0]![0];
+
+      onUpdated(1, { status: "loading" }, {} as browser.Tabs.Tab);
+      onUpdated(1, { audible: true }, {} as browser.Tabs.Tab);
+      onFocusChanged(browser.windows.WINDOW_ID_NONE);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(getSession).not.toHaveBeenCalled();
+
+      onUpdated(1, { title: "Renamed" }, {} as browser.Tabs.Tab);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(getSession).toHaveBeenCalledTimes(1);
+
+      onFocusChanged(42);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(getSession).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
