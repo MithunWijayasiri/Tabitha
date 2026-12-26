@@ -8,10 +8,25 @@ interface Props extends HTMLAttributes<"section"> {
 }
 
 const { tone, rays, class: className, ...rest } = Astro.props;
+const corners = [
+  ["tl", 35],
+  ["tr", -20],
+  ["bl", 80],
+  ["br", 10],
+] as const;
 ---
 
 <section class:list={["plate", className]} data-tone={tone} {...rest}>
-  {["tl", "tr", "bl", "br"].map((corner) => <i class:list={["screw", corner]} />)}
+  {
+    corners.map(([corner, angle]) => (
+      <i
+        class:list={["screw", corner]}
+        data-screw={angle}
+        style={{ rotate: `${angle}deg` }}
+        aria-hidden="true"
+      />
+    ))
+  }
   {
     rays && (
       <div class="rays" aria-hidden="true">
@@ -21,6 +36,36 @@ const { tone, rays, class: className, ...rest } = Astro.props;
   }
   <slot />
 </section>
+
+<script>
+  import { still } from "@/scripts/motion";
+
+  for (const plate of document.querySelectorAll<HTMLElement>(".plate")) {
+    const turned = new Set<Element>();
+
+    plate.addEventListener("click", (ev) => {
+      const screw = (ev.target as Element).closest<HTMLElement>("[data-screw]");
+
+      if (!screw) return;
+
+      const angle = Number(screw.dataset.screw) + 45;
+
+      screw.dataset.screw = String(angle);
+      screw.style.rotate = `${angle}deg`;
+      turned.add(screw);
+
+      if (turned.size === 4 && !still)
+        plate.animate(
+          [
+            { transform: "none" },
+            { transform: "scale(0.994)" },
+            { transform: "none" },
+          ],
+          { duration: 280, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
+        );
+    });
+  }
+</script>
 
 <style>
   .plate {
@@ -115,7 +160,7 @@ const { tone, rays, class: className, ...rest } = Astro.props;
   .screw {
     --at: clamp(12px, 1.5vw, 22px);
     position: absolute;
-    z-index: 2;
+    z-index: 3;
     width: 15px;
     height: 15px;
     border: 2px solid var(--ink);
@@ -126,31 +171,43 @@ const { tone, rays, class: className, ...rest } = Astro.props;
         var(--ink) 42% 58%,
         transparent 58%
       ),
-      #cfc3ac;
+      radial-gradient(circle at 30% 30%, #efe6d4, #bfb198 75%);
+    cursor: pointer;
+    transition:
+      rotate 280ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      filter 120ms;
+  }
+
+  /* Generous hit target around the small screw head. */
+  .screw::after {
+    content: "";
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+  }
+
+  .screw:hover {
+    filter: brightness(1.08);
   }
 
   .tl {
     top: var(--at);
     left: var(--at);
-    rotate: 35deg;
   }
 
   .tr {
     top: var(--at);
     right: var(--at);
-    rotate: -20deg;
   }
 
   .bl {
     bottom: var(--at);
     left: var(--at);
-    rotate: 80deg;
   }
 
   .br {
     right: var(--at);
     bottom: var(--at);
-    rotate: 10deg;
   }
 
   .rays {

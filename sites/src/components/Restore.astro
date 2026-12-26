@@ -1,10 +1,19 @@
 ---
 import { Button } from "@/components/starwind/button";
+import { moreTabs, openWindows, saved } from "@/data/sessions";
 import Headline from "./Headline.astro";
 import Plate from "./Plate.astro";
 
 const windows = [34, 29, 31, 24];
 const total = windows.reduce((sum, count) => sum + count, 0);
+const titles = [
+  ...openWindows.flat(),
+  ...moreTabs,
+  ...saved.flatMap((s) => s.windows.flat()),
+].map(([title]) => title);
+const offsets = windows.map((_, w) =>
+  windows.slice(0, w).reduce((sum, count) => sum + count, 0),
+);
 ---
 
 <Plate id="restore" tone="tomato" rays={["50%", "100%"]}>
@@ -28,19 +37,27 @@ const total = windows.reduce((sum, count) => sum + count, 0);
           <div class="window">
             <strong>Window {w + 1}</strong>
             <div class="bulbs" role="group" aria-label={`Window ${w + 1}, ${count} tabs`}>
-              {Array.from({ length: count }, (_, i) => (
-                <button
-                  type="button"
-                  data-lit={i === 0 ? "" : undefined}
-                  aria-label={`Load tab ${i + 1}`}
-                  tabindex={i === 0 ? 0 : -1}
-                />
-              ))}
+              {Array.from({ length: count }, (_, i) => {
+                const title = titles[(offsets[w]! + i) % titles.length]!;
+
+                return (
+                  <button
+                    type="button"
+                    data-lit={i === 0 ? "" : undefined}
+                    data-title={title}
+                    aria-label={`Load tab ${i + 1}: ${title}`}
+                    tabindex={i === 0 ? 0 : -1}
+                  />
+                );
+              })}
             </div>
           </div>
         ))
       }
-      <p role="status"><b data-lit-count>{windows.length}</b> of {total} pages loaded</p>
+      <div class="foot">
+        <p role="status"><b data-lit-count>{windows.length}</b> of {total} pages loaded</p>
+        <span class="peek" data-peek aria-hidden="true">Click or drag across bulbs</span>
+      </div>
     </div>
   </div>
 </Plate>
@@ -51,14 +68,31 @@ const total = windows.reduce((sum, count) => sum + count, 0);
   const section = document.querySelector<HTMLElement>("#restore")!;
   const board = section.querySelector<HTMLElement>("[data-board]")!;
   const counter = section.querySelector<HTMLElement>("[data-lit-count]")!;
+  const peek = section.querySelector<HTMLElement>("[data-peek]")!;
   const bulbs = [...board.querySelectorAll<HTMLElement>("button")];
+  const hotAt = Math.round(bulbs.length * 0.75);
+  const idlePeek = peek.textContent!;
 
   let run = 0;
   let played = false;
+  let dragging = false;
+
+  function showPeek(bulb: HTMLElement) {
+    peek.textContent = `${bulb.dataset.title} — ${"lit" in bulb.dataset ? "loaded" : "unloaded"}`;
+  }
+
+  function syncCount(forceHot = false) {
+    const lit = board.querySelectorAll("[data-lit]").length;
+
+    counter.textContent = String(lit);
+    counter.toggleAttribute("data-hot", forceHot || lit >= hotAt);
+  }
 
   function light(bulb: HTMLElement) {
+    if ("lit" in bulb.dataset) return;
+
     bulb.dataset.lit = "";
-    counter.textContent = String(board.querySelectorAll("[data-lit]").length);
+    syncCount();
   }
 
   /** Screws the bulbs in one by one; `eager` lights each as it lands. */
@@ -72,28 +106,88 @@ const total = windows.reduce((sum, count) => sum + count, 0);
       bulb.toggleAttribute("data-out", !still);
     }
 
-    counter.textContent = "0";
+    syncCount(false);
 
-    for (const bulb of bulbs) {
-      if (!still) await new Promise((resolve) => setTimeout(resolve, 12));
+    for (const [i, bulb] of bulbs.entries()) {
+      if (!still) {
+        const delay = eager ? 10 + Math.floor((i / bulbs.length) * 14) : 12;
+
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+
       if (mine !== run) return;
 
       delete bulb.dataset.out;
 
       // A restored window shows its first tab, so that one always loads.
       if (eager || !bulb.previousElementSibling) light(bulb);
+
+      if (eager && !still && i === hotAt)
+        board.animate(
+          [
+            { transform: "none" },
+            { transform: "translate(-1.5px, 0.8px)" },
+            { transform: "translate(1.5px, -0.8px)" },
+            { transform: "none" },
+          ],
+          { duration: 95, iterations: 4 },
+        );
     }
+
+    syncCount(eager);
   }
 
   board.querySelectorAll<HTMLElement>(".bulbs").forEach(rove);
 
+  board.addEventListener("pointerdown", (ev) => {
+    const bulb = (ev.target as Element).closest<HTMLElement>(".bulbs button");
+
+    if (!bulb) return;
+
+    dragging = true;
+    played = true;
+    light(bulb);
+    showPeek(bulb);
+  });
+
+  board.addEventListener("pointermove", (ev) => {
+    const target = dragging
+      ? document.elementFromPoint(ev.clientX, ev.clientY)
+      : (ev.target as Element);
+    const bulb = target?.closest<HTMLElement>(".bulbs button");
+
+    if (!bulb) return;
+
+    if (dragging) {
+      played = true;
+      light(bulb);
+    }
+
+    showPeek(bulb);
+  });
+
+  board.addEventListener("focusin", (ev) => {
+    const bulb = (ev.target as Element).closest<HTMLElement>(".bulbs button");
+
+    if (bulb) showPeek(bulb);
+  });
+
+  board.addEventListener("pointerleave", () => {
+    if (!dragging) peek.textContent = idlePeek;
+  });
+
+  addEventListener("pointerup", () => (dragging = false));
+  addEventListener("pointercancel", () => (dragging = false));
+
+  // Keyboard activation on focused bulbs.
   board.addEventListener("click", (ev) => {
-    const bulb = (ev.target as Element).closest<HTMLElement>("button");
+    const bulb = (ev.target as Element).closest<HTMLElement>(".bulbs button");
 
     if (!bulb) return;
 
     played = true;
     light(bulb);
+    showPeek(bulb);
   });
 
   section.querySelector("[data-lazy]")!.addEventListener("click", () => replay(false));
@@ -160,7 +254,11 @@ const total = windows.reduce((sum, count) => sum + count, 0);
   }
 
   .bulbs button:hover {
-    scale: 1.18;
+    scale: 1.2;
+  }
+
+  .bulbs button:active {
+    scale: 0.88;
   }
 
   .bulbs button[data-out] {
@@ -168,28 +266,39 @@ const total = windows.reduce((sum, count) => sum + count, 0);
   }
 
   .bulbs button[data-lit] {
-    background: radial-gradient(circle at 42% 38%, #fff 0 14%, #ffeaa8 38%, #ffbe3d 78%);
+    background: radial-gradient(circle at 42% 38%, #fff 0 18%, #ffeaa8 42%, #ffbe3d 80%);
     box-shadow:
-      0 0 10px 2px rgb(255 190 61 / 0.75),
+      0 0 10px 2px rgb(255 190 61 / 0.78),
       0 0 26px 6px rgb(255 160 40 / 0.35);
-    animation: strike 0.4s steps(1);
+    animation: strike 280ms ease-out;
   }
 
   @keyframes strike {
-    0%,
-    45% {
-      opacity: 1;
+    0% {
+      filter: brightness(2.2);
+      scale: 1.22;
     }
-    20%,
-    65% {
-      opacity: 0.45;
+    45% {
+      filter: brightness(0.75);
+    }
+    100% {
+      filter: brightness(1);
+      scale: 1;
     }
   }
 
-  .board p {
+  .board .foot {
     grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
     padding-top: 1.25rem;
     border-top: 3px solid #4a3524;
+  }
+
+  .board p {
     font: 800 clamp(2rem, 4vw, 3.25rem)/1 var(--sign);
     text-transform: uppercase;
     font-variant-numeric: tabular-nums;
@@ -198,6 +307,20 @@ const total = windows.reduce((sum, count) => sum + count, 0);
   .board b {
     color: var(--marigold);
     font-weight: 900;
+    transition: color 200ms;
+  }
+
+  .board b[data-hot] {
+    color: #ff6b4a;
+  }
+
+  .peek {
+    color: #d7c3a9;
+    font: 400 0.875rem/1.2 var(--mono);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   @media (max-width: 60rem) {

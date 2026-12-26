@@ -46,14 +46,16 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
   <div class="foot">
     <kbd>Ctrl</kbd><kbd>K</kbd><span class="label">Command palette</span>
     <p data-toast role="status"></p>
+    <i class="toast-bar" data-toast-bar aria-hidden="true"></i>
   </div>
 
-  <div class="palette" data-palette hidden>
+  <div class="palette" data-palette inert>
     <div>
       <input type="text" placeholder="Type a command" aria-label="Command" autocomplete="off" spellcheck="false" />
       <ul></ul>
     </div>
   </div>
+  <div class="theme-ripple" data-ripple aria-hidden="true"></div>
 </div>
 
 <script>
@@ -153,6 +155,7 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
     gap: 0.75rem;
     padding: 0.5rem 1rem;
     border-bottom: 1.5px solid hsl(var(--keyline));
+    transition: border-color 240ms;
   }
 
   .popup .head strong {
@@ -189,6 +192,7 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
   }
 
   .popup .tool {
+    position: relative;
     display: grid;
     place-items: center;
     width: 1.75rem;
@@ -196,6 +200,7 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
     border-radius: 4px;
     color: hsl(var(--muted));
     font-size: 1.125rem;
+    transition: background-color 140ms, color 140ms;
   }
 
   .popup .tool:hover {
@@ -203,9 +208,29 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
     color: hsl(var(--text));
   }
 
-  .popup[data-theme="light"] .tool svg:last-child,
+  .popup .tool svg {
+    position: absolute;
+    transition:
+      transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      opacity 180ms;
+  }
+
+  .popup[data-theme="light"] .tool svg:last-child {
+    opacity: 0;
+    transform: rotate(90deg) scale(0.4);
+  }
+
   .popup[data-theme="dark"] .tool svg:first-child {
-    display: none;
+    opacity: 0;
+    transform: rotate(-90deg) scale(0.4);
+  }
+
+  .popup .theme-ripple {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    opacity: 0;
   }
 
   .popup .body {
@@ -250,6 +275,20 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
     width: 5px;
     border-radius: 0 3px 3px 0;
     background: var(--band);
+    transform-origin: top;
+  }
+
+  .popup .row.retagged::before {
+    animation: band-wipe 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes band-wipe {
+    from {
+      transform: scaleY(0.15);
+    }
+    to {
+      transform: scaleY(1);
+    }
   }
 
   .popup .row:hover {
@@ -412,6 +451,7 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
     min-width: 0;
     min-height: 0;
     background: hsl(var(--panel-alt));
+    transition: background-color 240ms;
   }
 
   .popup .title {
@@ -421,6 +461,11 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
     gap: 0.25rem 0.75rem;
     padding: 0.625rem 1.25rem;
     border-bottom: 1px solid hsl(var(--line));
+    transition: border-color 240ms;
+  }
+
+  .popup .title em {
+    display: inline-block;
   }
 
   .popup .title strong {
@@ -522,12 +567,15 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
   }
 
   .popup .foot {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.375rem;
     min-height: 2.4rem;
     padding: 0.375rem 1rem;
     border-top: 1px solid hsl(var(--line));
+    overflow: hidden;
+    transition: border-color 240ms;
   }
 
   .popup .foot p {
@@ -545,6 +593,33 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
     height: 7px;
     border-radius: 50%;
     background: hsl(var(--accent));
+    animation: dot-ping 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes dot-ping {
+    0% {
+      transform: scale(0.4);
+      box-shadow: 0 0 0 0 hsl(var(--accent) / 0.6);
+    }
+    70% {
+      transform: scale(1.2);
+      box-shadow: 0 0 0 6px hsl(var(--accent) / 0);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  .popup .toast-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2.5px;
+    background: hsl(var(--accent));
+    transform-origin: left;
+    transform: scaleX(0);
+    pointer-events: none;
   }
 
   .popup .foot button {
@@ -555,13 +630,22 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
     font-size: 11px;
   }
 
-  .popup .palette:not([hidden]) {
+  .popup .palette {
     position: absolute;
     inset: 0;
+    z-index: 5;
     display: grid;
     place-items: start center;
     padding: 4.5rem 1rem 0;
     background: rgb(0 0 0 / 0.55);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .popup .palette[data-open] {
+    opacity: 1;
+    pointer-events: auto;
   }
 
   .popup .palette > div {
@@ -570,6 +654,12 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
     border: 1px solid hsl(var(--keyline));
     border-radius: 8px;
     background: hsl(var(--panel));
+    transform: translateY(-8px) scale(0.95);
+    transition: transform 165ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .popup .palette[data-open] > div {
+    transform: none;
   }
 
   .popup .palette input {
@@ -590,6 +680,11 @@ const view = firstView({ id: "current", title: "Current session", windows: openW
     padding: 0.4rem 0.5rem;
     border-radius: 4px;
     text-align: left;
+    transition: background-color 110ms, transform 110ms;
+  }
+
+  .popup .palette button:hover {
+    transform: translateX(2px);
   }
 
   .popup .palette button:hover,
