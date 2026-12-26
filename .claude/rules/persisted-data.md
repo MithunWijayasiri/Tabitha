@@ -21,3 +21,4 @@ Users upgrade from any earlier version, skipping versions.
 - Record shape or index change → bump DB version + new branch in `SessionStore.upgradeSessions`.
 - Branches run cumulatively from the user's old version — each must handle data from every earlier branch.
 - `upgradeSessions` is passed as a bare callback — never touch `this`.
+- `favIconUrl` is stored raw; records and backups up to v0.2.0 hold it lz-string compressed → read only through `decodeFavIcon`. Not migrated: old backups need the decoder anyway.

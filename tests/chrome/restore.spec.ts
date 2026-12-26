@@ -1,10 +1,12 @@
 import type { BrowserContext, Page } from "@playwright/test";
+import lz from "lz-string";
 import type { Server } from "../server";
 import {
   changeSettings,
   expect,
   FULL_VIEW,
   openWindow,
+  OPTIONS,
   sessionRows,
   test,
   windowUrls,
@@ -234,6 +236,87 @@ test("restores tabs unloaded and loads each one when it is shown", async ({
   await expect(alpha).toHaveURL(server.url("Alpha"));
   await expect(alpha.getByRole("heading", { name: "Alpha" })).toBeVisible();
   expect(beta.url()).toContain(stub);
+});
+
+test("shows and restores favicons from old and new backups", async ({
+  context,
+  view,
+  server,
+  extensionUrl,
+  openView,
+}) => {
+  await hideStubs(context);
+
+  const icon = (color: string) =>
+    `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><rect width='16' height='16' fill='${color}'/></svg>`;
+
+  const tab = (id: number, name: string, favIconUrl: string) => ({
+    id,
+    title: name,
+    url: server.url(name),
+    favIconUrl,
+    active: false,
+  });
+
+  await openView(`${OPTIONS}#backup`);
+  await view.getByLabel("Import sessions").setInputFiles({
+    name: "icons.tab.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        tabitha: 1,
+        sessions: [
+          {
+            id: "00000000-0000-4000-8000-000000000001",
+            title: "Icons",
+            dateSaved: 1,
+            windowsNumber: 1,
+            tabsNumber: 2,
+            windows: [
+              {
+                id: 1,
+                tabs: [
+                  // Compressed is how v0.2.0 and earlier stored icons.
+                  tab(1, "Old", lz.compress(icon("red"))),
+                  tab(2, "New", icon("blue")),
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    ),
+  });
+  await expect(
+    view.getByRole("status").filter({ hasText: "Imported 1, skipped 0" }),
+  ).toBeVisible();
+
+  await openView();
+
+  const rows = sessionRows(view);
+
+  await rows.getByRole("button", { name: /1 window · 2 tabs/ }).click();
+  await expect(view.getByRole("link")).toHaveText(["Old", "New"]);
+
+  const icons = view.locator("li img");
+
+  await expect(icons).toHaveCount(2);
+  await expect(icons.nth(0)).toHaveAttribute("src", icon("red"));
+  await expect(icons.nth(1)).toHaveAttribute("src", icon("blue"));
+
+  await rows.hover();
+  await rows.getByRole("button", { name: "Open in this window" }).click();
+
+  const stub = extensionUrl("src/discarded/index.html");
+
+  await expect
+    .poll(async () =>
+      (await windowUrls(view))
+        .flat()
+        .filter((url) => url.startsWith(stub))
+        .map((url) => new URL(url).searchParams.get("icon")),
+    )
+    .toEqual([icon("red"), icon("blue")]);
 });
 
 test("a restore stub without an address goes nowhere", async ({

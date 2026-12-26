@@ -68,6 +68,17 @@ describe("getSession", () => {
     expect(session.tabsNumber).toBe(1);
   });
 
+  it("keeps favicons as they are", async () => {
+    const favIconUrl = "https://a.test/favicon.ico";
+
+    mocks.getAll.mockResolvedValue([{ id: 1 }]);
+    mocks.query.mockResolvedValue([{ url: "https://a.test", favIconUrl }]);
+
+    const { windows } = await getSession();
+
+    expect(windows[0]!.tabs![0]!.favIconUrl).toBe(favIconUrl);
+  });
+
   it("reads only the calling page's window when asked", async () => {
     openWindows({ 1: ["https://a.test"], 2: ["https://b.test"] });
     mocks.getCurrent.mockResolvedValue({ id: 2 });
