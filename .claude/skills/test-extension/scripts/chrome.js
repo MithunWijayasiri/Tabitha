@@ -4,9 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
-import { chromium } from "@playwright/test";
 import {
-  ROOT,
+  EXTENSION,
+  require,
   sleep,
   until,
   bounded,
@@ -14,6 +14,8 @@ import {
   centerOf,
   savePng,
 } from "./lib.js";
+
+const { chromium } = require("@playwright/test");
 
 const REPLY_TIMEOUT_MS = 15_000;
 const LEFT = 2;
@@ -122,7 +124,7 @@ async function connect(target) {
 
 export default async function launchChrome(shots, onClose) {
   const osInput = startOsInput();
-  const dist = path.join(ROOT, "dist", "chrome");
+  const dist = path.join(EXTENSION, "dist", "chrome");
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "tabitha-chrome-"));
   const chrome = spawn(
     chromium.executablePath(),

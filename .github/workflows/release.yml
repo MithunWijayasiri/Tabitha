@@ -27,6 +27,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    working-directory: extension
+
 jobs:
   # Its own job, so the run page shows the version while there is time to cancel.
   version:
@@ -64,8 +68,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version-file: package.json
+          node-version-file: extension/package.json
           cache: npm
+          cache-dependency-path: extension/package-lock.json
       - run: npm ci
       - run: npm run check
       - run: npm run lint
@@ -85,8 +90,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version-file: package.json
+          node-version-file: extension/package.json
           cache: npm
+          cache-dependency-path: extension/package-lock.json
       - run: npm ci
 
       - name: Bump version

@@ -1,9 +1,9 @@
 ---
 paths:
-  - "src/core/utils/storage.ts"
-  - "src/core/utils/database.ts"
-  - "src/core/state/settings.ts"
-  - "src/core/types/extension.ts"
+  - "extension/src/core/utils/storage.ts"
+  - "extension/src/core/utils/database.ts"
+  - "extension/src/core/state/settings.ts"
+  - "extension/src/core/types/extension.ts"
 ---
 
 # Persisted data compatibility

@@ -1,6 +1,6 @@
 ---
 name: Tabitha poster
-description: Landing page design. Scope is sites/ only; the extension UI has its own tokens in src/core/styles/global.css.
+description: Landing page design. Scope is sites/ only; the extension UI has its own tokens in extension/src/core/styles/global.css.
 colors:
   marigold: "#f4b52e"
   marigold-lit: "#f9c85c"
@@ -54,8 +54,8 @@ Keylines 3-4px ink. Shadows hard, no blur. Exception: glow on lit bulbs.
 
 ## Popup demo
 
-- `Popup.astro` + `scripts/popup-view.ts` mirror `src/core/components/popup/`. UI change there → update here.
-- Icons load from `public/icons/`, shortcuts from `src/core/constants/keymap.ts`.
+- `Popup.astro` + `scripts/popup-view.ts` mirror `extension/src/core/components/popup/`. UI change there → update here.
+- Icons load from `extension/public/icons/`, shortcuts from `extension/src/core/constants/keymap.ts`.
 - Shortcuts act only while the plate crosses the middle of the viewport.
 
 ## Motion
@@ -66,7 +66,7 @@ Keylines 3-4px ink. Shadows hard, no blur. Exception: glow on lit bulbs.
 
 ## Copy
 
-- Plain words, short sentences. Every claim must match the code: permissions → `tools/constants.ts`.
+- Plain words, short sentences. Every claim must match the code: permissions → `extension/tools/constants.ts`.
 - Tabitha doesn't close tabs on save → hero keeps save and close as separate steps.
 - No invented users, reviews or numbers. Example sessions live in `src/data/sessions.ts`.
 - Never print a version number. `src/data/product.ts` reads the newest release's download links at build time.

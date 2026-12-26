@@ -6,7 +6,7 @@ import Headline from "./Headline.astro";
 import Plate from "./Plate.astro";
 
 const commands = `git clone ${repo}.git
-cd Tabitha
+cd Tabitha/extension
 npm install
 npm run build
 npm run build:ff`;
@@ -66,9 +66,9 @@ npm run build:ff`;
               <p>You need Node 22 and npm.</p>
               <pre tabindex="0" aria-label="Build commands"><code data-commands>{commands}</code></pre>
               <p>
-                Load <code>dist/chrome/</code> as an unpacked extension. In
+                Load <code>extension/dist/chrome/</code> as an unpacked extension. In
                 Firefox, open <code>about:debugging</code>, then This Firefox, and
-                load any file in <code>dist/firefox/</code> as a temporary add-on.
+                load any file in <code>extension/dist/firefox/</code> as a temporary add-on.
               </p>
             </div>
             <Button data-copy>Copy commands</Button>

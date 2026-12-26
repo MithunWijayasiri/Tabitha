@@ -17,7 +17,7 @@ One scenario file runs in both browsers. Windows only.
 1. Build what is being tested; the runner does not build, and `npm run dev` output does not work:
 
    ```bash
-   npm run build && npm run build:ff
+   (cd extension && npm run build && npm run build:ff)
    ```
 
 2. Tell the user before a `chrome` run: a window opens on top and takes mouse and keyboard for up to a minute; they should not type or click meanwhile.
@@ -76,7 +76,7 @@ export default async (s) => {
 
 - `test Chrome window lost focus` / `click target is not the test Chrome window` → user is on the PC. Rerun once; again → tell the user and wait.
 - `is not built`, `timeout: extension` → build missing or broken. Build, rerun.
-- `spawn … ENOENT` (Chromium) → Playwright's Chromium is not installed: `npx playwright install chromium`.
+- `spawn … ENOENT` (Chromium) → Playwright's Chromium is not installed: `npx playwright install chromium` from `extension/`.
 - `popup is not open` (Firefox), `connection closed: …/popup/index.html` (Chromium) → the popup closed; reopen with `s.openPopup()`.
 - `call without await` → the scenario is missing an `await`.
 - Do not kill a run: it leaves the browser and its temp profile behind. Launch and scenario are each cut off after 60 s, then cleanup runs.

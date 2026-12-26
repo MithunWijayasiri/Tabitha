@@ -1,12 +1,12 @@
 ---
 paths:
-  - "src/core/state/**"
-  - "src/core/types/**"
-  - "src/core/utils/database.ts"
-  - "src/core/utils/serialize.ts"
-  - "src/core/utils/saveSession.ts"
-  - "src/core/utils/getSession.ts"
-  - "src/background/**"
+  - "extension/src/core/state/**"
+  - "extension/src/core/types/**"
+  - "extension/src/core/utils/database.ts"
+  - "extension/src/core/utils/serialize.ts"
+  - "extension/src/core/utils/saveSession.ts"
+  - "extension/src/core/utils/getSession.ts"
+  - "extension/src/background/**"
 ---
 
 # Session state

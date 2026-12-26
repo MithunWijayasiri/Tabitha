@@ -1,6 +1,6 @@
 # Build
 
-Read before touching `tools/`, either vite config, or the manifest.
+Read before touching `tools/`, either vite config, or the manifest. Paths are relative to `extension/`.
 
 ## Pipeline
 
