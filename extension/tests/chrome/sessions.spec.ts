@@ -6,6 +6,7 @@ import {
   openWindow,
   sessionRows,
   test,
+  windowUrls,
 } from "./fixtures";
 
 declare const chrome: typeof browser;
@@ -272,7 +273,7 @@ test("removes a tab from a saved session", async ({
   await beta.hover();
   await beta.getByRole("button", { name: "Remove from session" }).click();
 
-  await expect(view.getByRole("status")).toContainText("Session updated");
+  await expect(view.getByRole("status")).toContainText("Tab removed");
   await expect(links).toHaveText(["Alpha", "Gamma"]);
   await expect(rows).toContainText("1 window · 2 tabs");
 
@@ -281,6 +282,100 @@ test("removes a tab from a saved session", async ({
 
   await expect(view.getByText(/^Saved /)).toBeVisible();
   await expect(links).toHaveText(["Alpha", "Gamma"]);
+});
+
+test("Undo brings back a removed tab and window", async ({
+  view,
+  server,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha", "Beta");
+  await openView();
+  await openWindow(view, [server.url("Gamma")]);
+
+  const rows = sessionRows(view);
+  const links = view.getByRole("link");
+  const undo = view.getByRole("button", { name: "Undo" });
+
+  await expect(links).toHaveText(["Alpha", "Beta", "Gamma"]);
+  await view.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(view.getByText(/^Saved /)).toBeVisible();
+
+  // last(): the window's list item contains the link too.
+  const beta = view
+    .getByRole("listitem")
+    .filter({ has: view.getByRole("link", { name: "Beta" }) })
+    .last();
+
+  await beta.hover();
+  await beta.getByRole("button", { name: "Remove from session" }).click();
+  await expect(links).toHaveText(["Alpha", "Gamma"]);
+  await undo.click();
+
+  await expect(view.getByRole("status")).toContainText("Tab restored");
+  await expect(links).toHaveText(["Alpha", "Beta", "Gamma"]);
+  await expect(rows).toContainText("2 windows · 3 tabs");
+
+  const second = view.getByText("Window 2", { exact: true });
+
+  await second.hover();
+  // first(): the window's own button comes before its tabs' ones.
+  await view
+    .getByRole("listitem")
+    .filter({ has: second })
+    .getByRole("button", { name: "Remove from session" })
+    .first()
+    .click();
+
+  await expect(view.getByRole("status")).toContainText("Window removed");
+  await expect(view.getByRole("dialog")).toHaveCount(0);
+  await expect(links).toHaveText(["Alpha", "Beta"]);
+  await undo.click();
+
+  await expect(view.getByRole("status")).toContainText("Window restored");
+
+  await view.reload();
+  await rows.getByRole("button", { name: /2 windows · 3 tabs/ }).click();
+
+  await expect(view.getByText(/^Saved /)).toBeVisible();
+  await expect(links).toHaveText(["Alpha", "Beta", "Gamma"]);
+});
+
+test("asks before closing a window from the current session", async ({
+  view,
+  server,
+  openTabs,
+  openView,
+}) => {
+  await openTabs("Alpha");
+  await openView();
+  await openWindow(view, [server.url("Beta"), server.url("Gamma")]);
+  await view.bringToFront();
+
+  const links = view.getByRole("link");
+  const dialog = view.getByRole("dialog");
+  const second = view.getByText("Window 2", { exact: true });
+  const close = view
+    .getByRole("listitem")
+    .filter({ has: second })
+    .getByRole("button", { name: "Close this window" });
+
+  await expect(links).toHaveText(["Alpha", "Beta", "Gamma"]);
+  await second.hover();
+  await close.click();
+
+  await expect(dialog).toContainText("Close window 2 and all its tabs?");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  expect(await windowUrls(view)).toHaveLength(2);
+
+  await second.hover();
+  await close.click();
+  await dialog.getByRole("button", { name: "Close window" }).click();
+
+  await expect(links).toHaveText(["Alpha"]);
+  expect(await windowUrls(view)).toHaveLength(1);
 });
 
 test("refuses to save again while nothing changed", async ({

@@ -312,7 +312,11 @@ export const sessions = (() => {
     );
   }
 
-  async function put(target: Session) {
+  // `announce` runs once the write lands.
+  async function put(
+    target: Session,
+    announce = () => notification.success_info("Session updated"),
+  ) {
     if (target.id === "current") {
       log.error("put: refusing to write the current session");
 
@@ -356,7 +360,7 @@ export const sessions = (() => {
 
     sendMessage({ message: "sessionUpdated", session: summary });
 
-    notification.success_info("Session updated");
+    announce();
   }
 
   // Metadata edits merge into the stored record: a caller's snapshot may predate another context's tab removal or delete.
@@ -513,22 +517,23 @@ export const sessions = (() => {
       action: snapshot
         ? {
             label: "Undo",
-            run: () => queued(() => undoRemove(target.id)),
+            run: () => queued(() => undoRemove(snapshot)),
           }
         : undefined,
     });
   }
 
-  async function undoRemove(id: SessionSummary["id"]) {
-    // A delete queued before the click replaced the snapshot with another session.
-    if (lastDeleted.peek()?.session.id !== id) return;
-
-    let deleted: DeletedSession | undefined;
+  // Writes the snapshot an Undo button stands for, offering Retry when the write fails.
+  async function restoreSnapshot(
+    snapshot: Session,
+    save: (session: Session) => Promise<unknown>,
+    retry: () => Promise<void>,
+  ): Promise<DeletedSession | undefined> {
+    // A removal queued before the click replaced the snapshot with a newer one.
+    if (lastDeleted.peek()?.session !== snapshot) return;
 
     try {
-      deleted = await lastDeleted.restore((session) =>
-        sessionStore.saveSession(session),
-      );
+      return await lastDeleted.restore(save);
     } catch (error) {
       const detail = (error as Error).message;
 
@@ -541,12 +546,18 @@ export const sessions = (() => {
         duration: 7000,
         // Another context's change during the save drops the snapshot: nothing left to retry.
         action: lastDeleted.peek()
-          ? { label: "Retry", run: () => queued(() => undoRemove(id)) }
+          ? { label: "Retry", run: () => queued(retry) }
           : undefined,
       });
-
-      return;
     }
+  }
+
+  async function undoRemove(snapshot: Session) {
+    const deleted = await restoreSnapshot(
+      snapshot,
+      (session) => sessionStore.saveSession(session),
+      () => undoRemove(snapshot),
+    );
 
     if (!deleted) return;
 
@@ -572,6 +583,33 @@ export const sessions = (() => {
     });
 
     notification.success("Session restored");
+  }
+
+  async function undoRemoveTabs(snapshot: Session, removed: "Tab" | "Window") {
+    const restored = await restoreSnapshot(
+      snapshot,
+      (session) => sessionStore.updateSession(session),
+      () => undoRemoveTabs(snapshot, removed),
+    );
+
+    if (!restored) return;
+
+    const summary = toSummary(snapshot);
+
+    if (started) {
+      update((sessions) =>
+        sessions.map((session) =>
+          session.id === summary.id ? summary : session,
+        ),
+      );
+
+      // The selection may have moved since the removal.
+      if (get(selection)?.id === snapshot.id) selection.set(snapshot);
+    }
+
+    sendMessage({ message: "sessionUpdated", session: summary });
+
+    notification.success(`${removed} restored`);
   }
 
   async function removeAll() {
@@ -633,7 +671,12 @@ export const sessions = (() => {
 
     if (!target) return;
 
+    const before = structuredClone(target);
+
     removeTab(target, windowIndex, tab);
+
+    // Already gone, as after a double click: nothing to write or undo.
+    if (target.tabsNumber === before.tabsNumber) return;
 
     selection.set(target);
 
@@ -643,7 +686,22 @@ export const sessions = (() => {
       return;
     }
 
-    await put(target);
+    const removed = tab ? "Tab" : "Window";
+
+    // Emptying the session deletes it instead, which offers its own Undo.
+    await put(target, () => {
+      lastDeleted.remember(before);
+
+      notification.set({
+        type: "warning",
+        msg: `${removed} removed`,
+        duration: 7000,
+        action: {
+          label: "Undo",
+          run: () => queued(() => undoRemoveTabs(before, removed)),
+        },
+      });
+    });
 
     if (!target.windows.length || !target.tabsNumber)
       await select(get(currentSession));

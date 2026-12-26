@@ -192,6 +192,81 @@ test("a tab can be removed from a saved session", async ({ app }) => {
   await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Beta"]);
 });
 
+const windowButton = (name: string) =>
+  By.xpath(`//button[normalize-space()="${name}"]`);
+
+/** The window's own button: its tabs' ones are outside the header. */
+const windowAction = (name: string, action: string) =>
+  By.xpath(
+    `//div[button[normalize-space()="${name}"]]//button[@aria-label="${action}"]`,
+  );
+
+const undoButton = By.xpath('//footer//button[normalize-space()="Undo"]');
+
+test("Undo brings back a removed tab and window", async ({ app }) => {
+  await app.openPages("Alpha", "Beta");
+  await app.openExtension(FULL_VIEW);
+  await app.run(
+    `return browser.windows.create({ url: arguments[0] }).then(() => true)`,
+    app.server.url("Gamma"),
+  );
+  await app.waitForCurrentSession(3);
+  await app.saveSession("Work");
+
+  const all = ["Alpha", "Beta", "Gamma"];
+  const alpha = '//li[a[normalize-space()="Alpha"]]';
+
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(all);
+  await app.hover(By.xpath(alpha));
+  await app.click(
+    By.xpath(`${alpha}//button[@aria-label="Remove from session"]`),
+  );
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Beta", "Gamma"]);
+  await app.click(undoButton);
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(all);
+
+  await app.hover(windowButton("Window 2"));
+  await app.click(windowAction("Window 2", "Remove from session"));
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Alpha", "Beta"]);
+  await expect.poll(() => app.texts("dialog[open]")).toEqual([]);
+  await app.click(undoButton);
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(all);
+
+  await app.driver.navigate().refresh();
+  await app.click(sessionRow("Work"));
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(all);
+});
+
+test("closing a window from the current session asks first", async ({
+  app,
+}) => {
+  await app.openPages("Alpha");
+  await app.openExtension(FULL_VIEW);
+  await app.run(
+    `return browser.windows.create({ url: JSON.parse(arguments[0]) })
+       .then(() => true)`,
+    JSON.stringify([app.server.url("Beta"), app.server.url("Gamma")]),
+  );
+  await app.waitForCurrentSession(3);
+
+  await app.hover(windowButton("Window 2"));
+  await app.click(windowAction("Window 2", "Close this window"));
+  await expect
+    .poll(() => app.texts("dialog[open] p"))
+    .toEqual(["Close window 2 and all its tabs?"]);
+  await app.click(dialogButton("Cancel"));
+  await expect.poll(() => app.texts("dialog[open]")).toEqual([]);
+  expect(await app.windows()).toHaveLength(2);
+
+  // WebDriver sends no move to where its pointer already is, so leave first.
+  await app.hover(currentSessionCard);
+  await app.hover(windowButton("Window 2"));
+  await app.click(windowAction("Window 2", "Close this window"));
+  await app.click(dialogButton("Close window"));
+  await expect.poll(async () => (await app.windows()).length).toBe(1);
+  await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Alpha"]);
+});
+
 test("the toolbar popup shows the saved sessions", async ({ app }) => {
   await app.openPages("Alpha");
   await app.openExtension(FULL_VIEW);

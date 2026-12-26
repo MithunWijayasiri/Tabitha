@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   deleteSession: vi.fn(),
   deleteSessions: vi.fn(),
   saveSession: vi.fn(),
+  updateSession: vi.fn(),
   count: vi.fn(),
 }));
 
@@ -268,6 +269,127 @@ describe("undo", () => {
         selectedId: "a",
       },
     ]);
+  });
+});
+
+describe("undo of a tab or window removal", () => {
+  const tab = (title: string) => ({ title, url: `https://${title}.test/` });
+
+  async function selectTwoWindows() {
+    mocks.hydrate.mockImplementation(async (summary: SessionSummary) => ({
+      ...summary,
+      dateModified: 1,
+      windowsNumber: 2,
+      tabsNumber: 3,
+      windows: [{ tabs: [tab("one"), tab("two")] }, { tabs: [tab("three")] }],
+    }));
+
+    const state = await loadStores();
+
+    await state.sessions.selection.select(a);
+    mocks.sendMessage.mockClear();
+
+    return state;
+  }
+
+  const titles = (session: Session) =>
+    session.windows.map((window) => window.tabs!.map(({ title }) => title));
+
+  it("puts a removed tab back and tells the other views", async () => {
+    const { sessions, notification } = await selectTwoWindows();
+
+    const [first] = get(sessions.selection).windows;
+    await sessions.removeTab(0, first!.tabs![1]);
+
+    expect(get(notification).msg).toBe("Tab removed");
+
+    await get(notification).action!.run();
+
+    const selected = get(sessions.selection);
+    expect(titles(selected)).toEqual([["one", "two"], ["three"]]);
+    expect(selected.dateModified).toBe(1);
+    expect(mocks.updateSession).toHaveBeenLastCalledWith(selected);
+    expect(get(sessions)[0]).toMatchObject({ id: "a", tabsNumber: 3 });
+    expect(get(notification).msg).toBe("Tab restored");
+    expect(broadcasts().at(-1)).toMatchObject({ message: "sessionUpdated" });
+  });
+
+  it("puts a removed window back without moving the selection", async () => {
+    const { sessions, notification } = await selectTwoWindows();
+
+    await sessions.removeTab(0);
+    const undo = get(notification).action!;
+    await sessions.selection.select(b);
+    await undo.run();
+
+    expect(get(sessions.selection).id).toBe("b");
+    expect(titles(mocks.updateSession.mock.lastCall![0])).toEqual([
+      ["one", "two"],
+      ["three"],
+    ]);
+    expect(get(notification).msg).toBe("Window restored");
+  });
+
+  it("restores when Retry succeeds after a failed write", async () => {
+    const { sessions, notification } = await selectTwoWindows();
+
+    await sessions.removeTab(1);
+    mocks.updateSession.mockRejectedValueOnce(new Error("quota"));
+    await get(notification).action!.run();
+
+    expect(get(notification).action!.label).toBe("Retry");
+    expect(get(sessions.selection).windows).toHaveLength(1);
+
+    await get(notification).action!.run();
+
+    expect(get(sessions.selection).windows).toHaveLength(2);
+  });
+
+  it("does nothing once another view changed the sessions", async () => {
+    const { sessions, notification } = await selectTwoWindows();
+
+    await sessions.removeTab(0);
+    getMessageListener()(
+      { message: "sessionsDeleted", ids: ["b"] },
+      {},
+      vi.fn(),
+    );
+    await get(notification).action!.run();
+
+    expect(mocks.updateSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no undo when the removal was not stored", async () => {
+    const { sessions, notification } = await selectTwoWindows();
+
+    mocks.updateSession.mockRejectedValueOnce(new Error("quota"));
+    await sessions.removeTab(0);
+
+    expect(get(notification).msg).toBe("Update failed");
+    expect(get(notification).action).toBeUndefined();
+  });
+
+  it("offers to restore the whole session when the removal empties it", async () => {
+    const { sessions, notification } = await selectTwoWindows();
+
+    await sessions.removeTab(1);
+    await sessions.removeTab(0);
+
+    expect(mocks.deleteSession).toHaveBeenCalledTimes(1);
+    expect(get(notification).msg).toBe("Session deleted");
+  });
+
+  it("ignores a tab that is already gone", async () => {
+    const { sessions, notification } = await selectTwoWindows();
+
+    const removed = get(sessions.selection).windows[0]!.tabs![1];
+    await sessions.removeTab(0, removed);
+    const undo = get(notification).action!;
+    await sessions.removeTab(0, removed);
+    await undo.run();
+
+    expect(get(sessions.selection).tabsNumber).toBe(3);
+    expect(mocks.updateSession).toHaveBeenCalledTimes(2);
   });
 });
 
