@@ -103,6 +103,29 @@ test("deleting asks to confirm and Undo brings the session back", async ({
   await expect.poll(() => app.texts(TAB_LINKS)).toEqual(["Alpha"]);
 });
 
+test("deleting all sessions clears another open view", async ({ app }) => {
+  await app.openPages("Alpha");
+  const view = await app.openExtension(FULL_VIEW);
+  await app.saveSession("Work");
+
+  const other = await app.openExtension(FULL_VIEW);
+  await expect.poll(() => app.sessionTitles()).toEqual(["Work"]);
+  await app.click(sessionRow("Work"));
+  await app.waitForSelected("Work");
+
+  await app.driver.switchTo().window(view);
+  const palette = await app.openPalette();
+  await palette.sendKeys("Delete all");
+  // Separate call: in one batch, Enter runs the first command before the filter applies.
+  await palette.sendKeys(Key.ENTER);
+  await app.click(dialogButton("Delete"));
+  await expect.poll(() => app.sessionTitles()).toEqual([]);
+
+  await app.driver.switchTo().window(other);
+  await expect.poll(() => app.sessionTitles()).toEqual([]);
+  await expect.poll(() => app.texts("h2:has(+ p)")).not.toEqual(["Work"]);
+});
+
 test("search filters sessions by tab title", async ({ app }) => {
   await app.openPages("Alpha");
   const page = await app.driver.getWindowHandle();

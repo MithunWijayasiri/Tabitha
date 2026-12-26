@@ -72,6 +72,9 @@ class SessionStore {
 
     maxBatch ??= totalCount;
 
+    // An empty store is a result too: a reload after "delete all" must clear the list.
+    if (!totalCount) callback(sessions);
+
     for await (const cursor of tx.iterate(undefined, direction)) {
       // A corrupt record without windows must not take the whole list down.
       if (cursor.value.windows) sessions.push(toSummary(cursor.value));

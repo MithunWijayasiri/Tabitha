@@ -117,6 +117,16 @@ describe("records without windows", () => {
     ]);
   });
 
+  it("publishes an empty list for an empty store", async () => {
+    fakeDb([]);
+
+    const callback = vi.fn();
+
+    await sessionStore.iterateSessions("dateSaved", callback, 50);
+
+    expect(callback).toHaveBeenCalledExactlyOnceWith([]);
+  });
+
   it("filterSessions matches tab URLs", async () => {
     const tabs = [{ title: "Pulls", url: "https://github.com/pulls" }];
 
