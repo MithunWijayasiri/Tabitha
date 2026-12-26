@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   saveSession: vi.fn(),
   pruneAutosaves: vi.fn(),
   iterateSessions: vi.fn(),
+  sendMessage: vi.fn(),
 }));
 
 vi.mock("webextension-polyfill", () => {
@@ -47,6 +48,7 @@ vi.mock("@/core/utils/saveSession", () => ({
   saveSession: mocks.saveSession,
 }));
 vi.mock("@/core/utils/database", () => ({ sessionStore: mocks }));
+vi.mock("@/core/utils/messages", () => ({ sendMessage: mocks.sendMessage }));
 
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -68,7 +70,7 @@ beforeEach(() => {
     status: "saved",
     session: { id: "new" },
   });
-  mocks.pruneAutosaves.mockResolvedValue(true);
+  mocks.pruneAutosaves.mockResolvedValue(["old"]);
 });
 
 describe("autosave alarm", () => {
@@ -86,6 +88,11 @@ describe("autosave alarm", () => {
     await fireAutosave({ "tabitha.autoSave": true });
 
     expect(mocks.pruneAutosaves).toHaveBeenCalledWith(1, "new");
+    expect(mocks.iterateSessions).not.toHaveBeenCalled();
+    expect(mocks.sendMessage).toHaveBeenCalledWith({
+      message: "sessionsDeleted",
+      ids: ["old"],
+    });
   });
 
   it("keeps autoSaveMaxSessions when replacing is off", async () => {
@@ -96,6 +103,15 @@ describe("autosave alarm", () => {
     });
 
     expect(mocks.pruneAutosaves).toHaveBeenCalledWith(4, "new");
+  });
+
+  it("broadcasts nothing when no autosave was pruned", async () => {
+    mocks.pruneAutosaves.mockResolvedValueOnce([]);
+
+    await fireAutosave({ "tabitha.autoSave": true });
+
+    expect(mocks.iterateSessions).not.toHaveBeenCalled();
+    expect(mocks.sendMessage).not.toHaveBeenCalled();
   });
 
   it("deletes nothing when no new autosave was written", async () => {

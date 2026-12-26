@@ -218,10 +218,13 @@ describe("save", () => {
     });
   });
 
-  it("does nothing when the current session was never read", async () => {
+  it("still calls sessions.add with id current when the current session was never read", async () => {
     await runCommand("save");
 
-    expect(mocks.add).not.toHaveBeenCalled();
+    expect(mocks.add).toHaveBeenCalledWith({
+      id: "current",
+      title: "12 Sep 2026, 10:00",
+    });
   });
 });
 

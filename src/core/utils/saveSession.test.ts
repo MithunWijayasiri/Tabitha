@@ -115,7 +115,10 @@ describe("saveSession", () => {
       });
 
       expect(result.status).toBe("saved");
+      if (result.status !== "saved") return;
+
       expect(ports.notify).toHaveBeenCalledTimes(1);
+      expect(ports.notify).toHaveBeenCalledWith(result.session);
     }
   });
 

@@ -77,13 +77,9 @@ browser.alarms.onAlarm.addListener((alarm) => {
 
     // Only a prune is left to announce: saveSession broadcasts its own save, and
     // a broadcast without a change would drop a pending undo in open views.
-    if (!pruned) return;
+    if (!pruned.length) return;
 
-    const selectionId = await getStorageItem("selectionId", "current");
-
-    await sessionStore.iterateSessions("dateSaved", (sessions) => {
-      sendMessage({ message: "dbChanged", sessions, selectedId: selectionId });
-    });
+    sendMessage({ message: "sessionsDeleted", ids: pruned });
   });
 });
 
@@ -153,7 +149,7 @@ browser.runtime.onMessage.addListener((request: unknown) => {
     }
 
     case "restoreSession": {
-      openSession(message.session, true, message.discarded);
+      openSession(message.session, message.discarded);
       break;
     }
 

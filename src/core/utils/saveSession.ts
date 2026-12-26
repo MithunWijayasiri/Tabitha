@@ -1,6 +1,6 @@
 import type { Session, Settings, BrowserWindow } from "@/core/types";
 import { getSession, getTabs } from "@/core/utils/getSession";
-import { sessionStore } from "@/core/utils/database";
+import { sessionStore, toSummary } from "@/core/utils/database";
 import { generateSession } from "@/core/utils/generateSession";
 import { getStorage, setStorage } from "@/core/utils/storage";
 import { sessionSignature } from "@/core/utils/sessionSignature";
@@ -38,7 +38,7 @@ export interface SaveSessionPorts {
   getSession: typeof getSession;
   getTabs: typeof getTabs;
   persist: (session: Session) => Promise<unknown>;
-  notify: () => Promise<void>;
+  notify: (session: Session) => Promise<void>;
 }
 
 /*
@@ -140,7 +140,7 @@ export function createSaveSession(ports: SaveSessionPorts) {
       await ports.setStorage({ lastSaved: { id: generated.id, signature } });
 
     try {
-      await ports.notify();
+      await ports.notify(generated);
     } catch (error) {
       // The session is stored: rejecting would report a failed save.
       log.error("notify failed after save:", error);
@@ -150,14 +150,8 @@ export function createSaveSession(ports: SaveSessionPorts) {
   };
 }
 
-async function notifyAll() {
-  const { selectionId } = await getStorage({
-    selectionId: "current",
-  } as Settings);
-
-  await sessionStore.iterateSessions("dateSaved", (sessions) => {
-    sendMessage({ message: "dbChanged", sessions, selectedId: selectionId });
-  });
+async function notifySaved(session: Session) {
+  await sendMessage({ message: "sessionSaved", session: toSummary(session) });
 }
 
 export const saveSession = createSaveSession({
@@ -166,5 +160,5 @@ export const saveSession = createSaveSession({
   getSession,
   getTabs,
   persist: (session) => sessionStore.saveSession(session),
-  notify: notifyAll,
+  notify: notifySaved,
 });
