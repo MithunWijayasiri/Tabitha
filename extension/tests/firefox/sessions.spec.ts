@@ -186,6 +186,10 @@ test("a tab can be removed from a saved session", async ({ app }) => {
   await expect
     .poll(() => app.texts("li .facts"))
     .toEqual([expect.stringMatching(/^1 window ?· ?1 tab\b/)]);
+  // The last chip is the saved row's: the current session card comes first.
+  await expect
+    .poll(async () => (await app.texts(".chip")).at(-1))
+    .toBe("1 127.0.0.1");
 
   await app.driver.navigate().refresh();
   await app.click(sessionRow("Work"));

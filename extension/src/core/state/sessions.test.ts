@@ -314,6 +314,16 @@ describe("undo of a tab or window removal", () => {
     expect(broadcasts().at(-1)).toMatchObject({ message: "sessionUpdated" });
   });
 
+  it("recounts the row's sites after a removal", async () => {
+    const { sessions } = await selectTwoWindows();
+
+    await sessions.removeTab(0);
+
+    expect(get(sessions)[0]!.sites).toEqual([
+      { domain: "three.test", count: 1 },
+    ]);
+  });
+
   it("puts a removed window back without moving the selection", async () => {
     const { sessions, notification } = await selectTwoWindows();
 

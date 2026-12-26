@@ -276,6 +276,7 @@ test("removes a tab from a saved session", async ({
   await expect(view.getByRole("status")).toContainText("Tab removed");
   await expect(links).toHaveText(["Alpha", "Gamma"]);
   await expect(rows).toContainText("1 window · 2 tabs");
+  await expect(rows).toContainText("2 127.0.0.1");
 
   await view.reload();
   await rows.getByRole("button", { name: /1 window · 2 tabs/ }).click();
@@ -316,6 +317,7 @@ test("Undo brings back a removed tab and window", async ({
   await expect(view.getByRole("status")).toContainText("Tab restored");
   await expect(links).toHaveText(["Alpha", "Beta", "Gamma"]);
   await expect(rows).toContainText("2 windows · 3 tabs");
+  await expect(rows).toContainText("3 127.0.0.1");
 
   const second = view.getByText("Window 2", { exact: true });
 

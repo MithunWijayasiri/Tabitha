@@ -15,6 +15,7 @@ import {
   filterTagsAndSort,
   sessionSignature,
   getSession,
+  countSites,
   isExtensionViewed,
   log,
   saveSession,
@@ -328,6 +329,7 @@ export const sessions = (() => {
     lastDeleted.clear();
 
     target.dateModified = Date.now();
+    target.sites = countSites(target.windows);
 
     try {
       await sessionStore.updateSession(target);
