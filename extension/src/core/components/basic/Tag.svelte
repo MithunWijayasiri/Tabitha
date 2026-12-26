@@ -1,20 +1,16 @@
 <script lang="ts">
   import { tooltip } from "@/core/utils";
-  import type { TagStyle } from "@/core/types";
-  import { defaultTagStyle } from "@/core/constants";
 
-  export let bgColor: TagStyle["bgColor"] = defaultTagStyle.bgColor;
-  export let textColor: TagStyle["textColor"] = defaultTagStyle.textColor;
   export let name: string;
+  export let hue: number;
 
   let className = "";
   export { className as class };
 </script>
 
 <span
-  style:background-color={bgColor}
-  style:color={textColor}
-  class="inline-block max-w-[8rem] truncate rounded-sm px-1.5 py-0.5 text-center font-mono text-[10px] uppercase tracking-[0.12em] {className}"
+  style:--tag-hue={hue}
+  class="tag-color inline-block max-w-[10rem] truncate rounded px-2 py-1 text-center font-mono text-xs uppercase leading-none tracking-[0.08em] {className}"
   use:tooltip={{ title: name }}
 >
   {name}

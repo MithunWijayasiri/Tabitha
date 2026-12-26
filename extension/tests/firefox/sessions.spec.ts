@@ -2,6 +2,7 @@ import { By, Key } from "selenium-webdriver";
 import {
   currentSessionCard,
   dialogButton,
+  dialogInput,
   expect,
   FULL_VIEW,
   saveButton,
@@ -340,4 +341,43 @@ test("the toolbar popup shows the saved sessions", async ({ app }) => {
       `Boolean(content.document.querySelector('[aria-label="Open full view"]'))`,
     ),
   ).toBe(true);
+});
+
+test("a tag created on a session shows its colour in the pane", async ({
+  app,
+}) => {
+  await app.openPages("Alpha");
+  await app.openExtension(FULL_VIEW);
+  await app.saveSession("Work");
+
+  await app.rowAction("Work", "Add tag");
+
+  const input = await app.find(dialogInput);
+
+  // Nothing typed: the dialog stays open and stores nothing.
+  await input.sendKeys(Key.ENTER);
+  expect(await app.getSetting("tags")).toBeNull();
+
+  await input.sendKeys("Client");
+  await app.click(dialogButton("Save"));
+  await expect.poll(() => app.texts("p .tag-color")).toEqual(["Client"]);
+
+  const created = await app.getSetting("tags");
+
+  expect(created).toEqual({ Client: expect.any(Number) });
+  expect(
+    await app.run(
+      'return getComputedStyle(document.querySelector("p .tag-color")).backgroundColor',
+    ),
+  ).not.toBe("rgba(0, 0, 0, 0)");
+
+  // Typing the name of an existing tag uses that tag instead of recolouring it.
+  // The virtual mouse never left the row: without a move away it sends no hover.
+  await app.hover(currentSessionCard);
+  await app.rowAction("Work", "Change tag");
+  await app.click(By.css('dialog[open] option[value="createANewTag"]'));
+  await (await app.find(dialogInput)).sendKeys("Client");
+  await app.click(dialogButton("Save"));
+  await expect.poll(() => app.texts("dialog[open]")).toEqual([]);
+  expect(await app.getSetting("tags")).toEqual(created);
 });

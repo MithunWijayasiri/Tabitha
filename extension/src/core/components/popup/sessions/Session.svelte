@@ -29,9 +29,14 @@
 
   $: isSelected = $selected?.id === session.id;
 
-  $: band = session?.tag
-    ? ($settings.tags[session.tag]?.bgColor ?? "hsl(var(--accent))")
-    : "hsl(var(--line))";
+  $: hue = session?.tag ? $settings.tags[session.tag] : undefined;
+
+  $: band =
+    hue !== undefined
+      ? `hsl(${hue} var(--tag-band))`
+      : session?.tag
+        ? "hsl(var(--accent))"
+        : "hsl(var(--line))";
 
   async function openSession() {
     const full = await sessionStore.hydrate(session);

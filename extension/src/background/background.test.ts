@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   stored: {} as Record<string, unknown>,
   onAlarm: undefined as unknown as (alarm: { name: string }) => void,
+  onInstalled: undefined as unknown as (details: { reason: string }) => void,
+  setStorage: vi.fn(),
   getAlarm: vi.fn(),
   createAlarm: vi.fn(),
   clearAlarm: vi.fn(),
@@ -25,10 +27,13 @@ vi.mock("webextension-polyfill", () => {
           (mocks.onAlarm = listener),
       },
     },
-    contextMenus: { onClicked: event() },
+    contextMenus: { create: vi.fn(), onClicked: event() },
     runtime: {
       getURL: (path: string) => `chrome-extension://test/${path}`,
-      onInstalled: event(),
+      onInstalled: {
+        addListener: (listener: typeof mocks.onInstalled) =>
+          (mocks.onInstalled = listener),
+      },
       onMessage: event(),
     },
     storage: {
@@ -37,6 +42,7 @@ vi.mock("webextension-polyfill", () => {
           typeof keys === "string"
             ? { [keys]: mocks.stored[keys] }
             : { ...keys, ...mocks.stored },
+        set: mocks.setStorage,
       },
     },
   };
@@ -123,5 +129,38 @@ describe("autosave alarm", () => {
 
     expect(mocks.saveSession).toHaveBeenCalledTimes(2);
     expect(mocks.pruneAutosaves).not.toHaveBeenCalled();
+  });
+});
+
+describe("update", () => {
+  const colors = { bgColor: "#b8801e", textColor: "#101a17" };
+
+  async function install(reason: string, tags: unknown) {
+    mocks.stored = { "tabitha.tags": tags };
+
+    await import("./background");
+
+    mocks.onInstalled({ reason });
+
+    await settle();
+  }
+
+  it("gives tags with hand-picked colours a hue of their own", async () => {
+    await install("update", { Work: colors, Home: colors, Later: 28 });
+
+    const { "tabitha.tags": tags } = mocks.setStorage.mock.calls.find(
+      ([items]) => "tabitha.tags" in items,
+    )![0];
+
+    expect(Object.keys(tags)).toEqual(["Work", "Home", "Later"]);
+    expect(tags.Later).toBe(28);
+    expect(new Set([tags.Work, tags.Home]).size).toBe(2);
+    expect(tags.Work).toEqual(expect.any(Number));
+  });
+
+  it("touches nothing on a fresh install", async () => {
+    await install("install", undefined);
+
+    expect(mocks.setStorage).not.toHaveBeenCalled();
   });
 });

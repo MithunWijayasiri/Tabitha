@@ -20,7 +20,7 @@ export const filterOptions: Writable<FilterOptions> = writable({
 export const settings = (() => {
   let loaded: Promise<Settings>;
 
-  // A factory: the store mutates its values in place (tags), so defaults are never shared.
+  // A factory: the store mutates its value in place, so defaults are never shared.
   const defaultSettings = (): Settings => ({
     popupView: true,
     theme: "system",

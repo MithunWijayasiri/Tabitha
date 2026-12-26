@@ -25,7 +25,7 @@ Tabitha saves your open tabs so you can close them without losing them. Name the
 Nothing is sent anywhere. Sessions live in your own browser, and the only way data leaves is a file you export.
 
 > [!IMPORTANT]
-> Tabitha is at version 0.1.0 and builds in `ALPHA` mode. The session database is still changing shape. Export your sessions from **Settings → Backup** before you update.
+> Tabitha is at version 0.1.0 and builds in `ALPHA` mode. The session database is still changing shape. Export your sessions from **Settings → Backup & reset** before you update.
 
 ## Install
 

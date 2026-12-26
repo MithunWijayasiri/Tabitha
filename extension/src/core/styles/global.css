@@ -39,6 +39,11 @@
 
   /* Inputs and keycaps sit on paper and need to read as cut-out fields. */
   --field: 0 0% 100%;
+
+  /* Saturation and lightness only: each tag brings its own hue. */
+  --tag-bg: 50% 84%;
+  --tag-ink: 45% 26%;
+  --tag-band: 42% 60%;
 }
 
 /* Pre-JS fallback so OS dark mode never flashes light cream before main.ts mounts. */
@@ -79,6 +84,10 @@
   --tooltip-content: 240 6% 6%;
 
   --field: 240 6% 7%;
+
+  --tag-bg: 26% 25%;
+  --tag-ink: 50% 80%;
+  --tag-band: 38% 58%;
 }
 
 html,
@@ -104,6 +113,12 @@ h2 {
 /* Lives here, not in popup.css — the options page uses it too. */
 .label {
   @apply select-none whitespace-nowrap font-mono text-[10px] font-normal uppercase leading-none tracking-[0.16em] text-ink-faint;
+}
+
+/* Needs --tag-hue on the element; without it the text stays plain. */
+.tag-color {
+  background-color: hsl(var(--tag-hue) var(--tag-bg));
+  color: hsl(var(--tag-hue) var(--tag-ink));
 }
 
 .kbd {

@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type { TagStyle } from "@/core/types";
   import { notification, sessions, settings } from "@/core/state";
-  import { ColorInput, IconButton, Tag } from "@/core/components";
-  import { addTag } from "@/core/utils";
-  import { defaultTagStyle } from "@/core/constants";
+  import { IconButton, Tag } from "@/core/components";
+  import { addTag, tagHue } from "@/core/utils";
 
-  let addedTag = { name: "", ...defaultTagStyle };
+  let newName = "";
+
+  $: added = newName.trim();
 
   // Names being edited, keyed by the saved name. No prototype: "constructor" is a valid tag.
   let drafts: Record<string, string> = Object.create(null);
@@ -32,27 +32,33 @@
 
     // Copied: assigning into `$settings` compiles to `settings.set`, which does not exist.
     const tags = { ...$settings.tags };
-    const style = tags[from];
+    const hue = tags[from];
 
     // A second submit can land after the first one already moved it.
-    if (!style) return;
+    if (hue === undefined) return;
 
     delete tags[from];
     delete drafts[from];
-    tags[to] = style;
+    tags[to] = hue;
 
     settings.changeSetting("tags", tags);
   }
 
-  function recolor(name: string, color: Partial<TagStyle>) {
-    settings.changeSetting("tags", {
-      ...$settings.tags,
-      [name]: { ...$settings.tags[name]!, ...color },
-    });
+  function add() {
+    if (!added) return;
+
+    if (Object.hasOwn($settings.tags, added))
+      return notification.error(
+        "Choose a different tag name",
+        `“${added}” already exists`,
+      );
+
+    addTag(added);
+    newName = "";
   }
 
   async function remove(name: string) {
-    // Autosave pruning deletes by this tag: drop its colours, leave sessions tagged.
+    // Autosave pruning deletes by this tag: drop its colour, leave sessions tagged.
     if (name !== "Autosave" && !(await sessions.replaceTag(name))) return;
 
     const tags = { ...$settings.tags };
@@ -64,93 +70,51 @@
   }
 </script>
 
-<div class="flex flex-col">
-  {#each Object.keys($settings.tags) as tagName (tagName)}
-    <div class="flex flex-wrap items-center gap-4 border-t border-line py-3">
-      <form
-        class="flex flex-none items-center gap-2"
-        on:submit|preventDefault={() => rename(tagName)}
-      >
-        <input
-          type="text"
-          value={drafts[tagName] ?? tagName}
-          maxlength="15"
-          aria-label="Tag name"
-          on:input={(ev) => (drafts[tagName] = ev.currentTarget.value)}
-          class="w-32 flex-none rounded border border-line bg-field px-2 py-1 text-sm font-medium text-ink outline-none focus:border-accent"
-        />
+<form class="flex items-center gap-4 px-6 py-4" on:submit|preventDefault={add}>
+  <input
+    type="text"
+    bind:value={newName}
+    maxlength="15"
+    placeholder="New tag"
+    aria-label="New tag name"
+    class="field w-56"
+  />
 
-        {#if drafts[tagName]?.trim() && drafts[tagName]?.trim() !== tagName}
-          <button
-            class="rounded bg-accent px-3 py-1 text-xs font-semibold text-accent-content hover:bg-accent-focus"
-          >
-            Save
-          </button>
-        {/if}
-      </form>
+  {#if added}
+    <Tag name={added} hue={tagHue($settings.tags, added)} />
+  {/if}
 
-      <ColorInput
-        color={$settings.tags[tagName]!.bgColor}
-        on:change={(ev) => recolor(tagName, { bgColor: ev.detail })}
-        >Background</ColorInput
-      >
+  <button class="btn btn-primary ml-auto" disabled={!added}>Add tag</button>
+</form>
 
-      <ColorInput
-        color={$settings.tags[tagName]!.textColor}
-        on:change={(ev) => recolor(tagName, { textColor: ev.detail })}
-        >Text</ColorInput
-      >
-
-      <Tag
-        name={drafts[tagName]?.length ? drafts[tagName] : tagName}
-        bgColor={$settings.tags[tagName]?.bgColor}
-        textColor={$settings.tags[tagName]?.textColor}
-        class="ml-auto"
-      />
-
-      <IconButton
-        icon="delete"
-        class="text-base text-ink-muted hover:text-danger"
-        title="Delete tag"
-        on:click={() => remove(tagName)}
-      />
-    </div>
-  {/each}
-
-  <div class="flex flex-wrap items-center gap-4 border-t border-line pt-3">
-    <input
-      type="text"
-      bind:value={addedTag.name}
-      minlength="1"
-      maxlength="15"
-      placeholder="New tag"
-      aria-label="New tag name"
-      class="w-32 flex-none rounded border border-line bg-field px-2 py-1 text-sm font-medium text-ink outline-none placeholder:font-normal placeholder:text-ink-faint focus:border-accent"
-    />
-
-    <ColorInput bind:color={addedTag.bgColor}>Background</ColorInput>
-    <ColorInput bind:color={addedTag.textColor}>Text</ColorInput>
-
-    <button
-      type="button"
-      class="ml-auto rounded bg-accent px-4 py-1.5 text-xs font-semibold text-accent-content hover:bg-accent-focus disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-faint"
-      disabled={addedTag.name.trim().length < 1}
-      on:click={() => {
-        if (addedTag.name.length < 1 || addedTag.name.length > 15) return;
-
-        if (Object.hasOwn($settings.tags, addedTag.name))
-          return notification.error(
-            "Choose a different tag name",
-            `“${addedTag.name}” already exists`,
-          );
-
-        addTag(addedTag.name, {
-          bgColor: addedTag.bgColor,
-          textColor: addedTag.textColor,
-        });
-
-        addedTag = { name: "", ...defaultTagStyle };
-      }}>Add tag</button
+{#each Object.entries($settings.tags) as [tagName, hue] (tagName)}
+  {@const draft = drafts[tagName]?.trim()}
+  <div class="flex items-center gap-4 border-t border-line px-6 py-4">
+    <form
+      class="flex flex-none items-center gap-3"
+      on:submit|preventDefault={() => rename(tagName)}
     >
+      <input
+        type="text"
+        value={drafts[tagName] ?? tagName}
+        maxlength="15"
+        aria-label="Tag name"
+        on:input={(ev) => (drafts[tagName] = ev.currentTarget.value)}
+        class="field w-56"
+      />
+
+      {#if draft && draft !== tagName}
+        <button class="btn btn-primary">Save</button>
+      {/if}
+    </form>
+
+    <Tag name={draft?.length ? draft : tagName} {hue} />
+
+    <IconButton
+      icon="delete"
+      class="ml-auto text-xl text-ink-muted hover:text-danger"
+      title="Delete tag"
+      on:click={() => remove(tagName)}
+    />
   </div>
-</div>
+{/each}

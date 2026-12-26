@@ -74,12 +74,6 @@ export type SortMethod = "newest" | "oldest" | "az" | "za" | "mostTabs";
 
 export type Theme = "system" | "light" | "dark";
 
-export interface TagStyle {
-  name?: string;
-  bgColor: string;
-  textColor: string;
-}
-
 export interface Settings {
   popupView: boolean;
   theme: Theme;
@@ -95,7 +89,8 @@ export interface Settings {
   autoSaveReplace: boolean;
   autoSaveMaxSessions: number;
   autoSaveTimer: number;
-  tags: Record<string, TagStyle>;
+  /* Tag name to hue in degrees. Saturation and lightness come from the theme. */
+  tags: Record<string, number>;
   doNotAskForTitle: boolean;
   excludePinned: boolean;
   exportCompressed: boolean;

@@ -1,4 +1,6 @@
 import "@styles";
+import "@styles/options.css";
+
 import { settings } from "@/core/state";
 import { bindTheme } from "@/core/utils";
 import Options from "./options.svelte";

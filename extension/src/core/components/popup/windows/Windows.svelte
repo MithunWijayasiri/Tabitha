@@ -81,10 +81,8 @@
         {#if $session.tag}
           <span class="sep">&middot;</span>
           <span
-            class="rounded-sm px-1 py-0.5 uppercase tracking-[0.12em]"
-            style:background-color={$settings.tags[$session.tag]?.bgColor}
-            style:color={$settings.tags[$session.tag]?.textColor}
-            >{$session.tag}</span
+            class="tag-color rounded-sm px-1 py-0.5 uppercase tracking-[0.12em]"
+            style:--tag-hue={$settings.tags[$session.tag]}>{$session.tag}</span
           >
         {/if}
       </p>
