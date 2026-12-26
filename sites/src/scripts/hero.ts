@@ -95,7 +95,10 @@ async function save() {
         countTick?.cancel();
         countTick = counter.animate(
           [
-            { transform: "translateY(-3px) scale(1.16)", color: "var(--tomato)" },
+            {
+              transform: "translateY(-3px) scale(1.16)",
+              color: "var(--tomato)",
+            },
             { transform: "none", color: "inherit" },
           ],
           { duration: 150, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
@@ -197,7 +200,11 @@ if (!still) {
     strip.append(tab);
     enter("open");
     action.animate(
-      [{ transform: "none" }, { transform: "scale(1.03)" }, { transform: "none" }],
+      [
+        { transform: "none" },
+        { transform: "scale(1.03)" },
+        { transform: "none" },
+      ],
       { duration: 190, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
     );
   }, 4200);

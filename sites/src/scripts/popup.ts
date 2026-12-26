@@ -190,15 +190,19 @@ function retag() {
 
   if (still) return;
 
-  popup.querySelector<HTMLElement>(`[data-id="${session.id}"]`)?.classList.add("retagged");
-  popup.querySelector<HTMLElement>(".title em")?.animate(
-    [
-      { transform: "scale(0.76)" },
-      { transform: "scale(1.1)", offset: 0.65 },
-      { transform: "scale(1)" },
-    ],
-    { duration: 240, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
-  );
+  popup
+    .querySelector<HTMLElement>(`[data-id="${session.id}"]`)
+    ?.classList.add("retagged");
+  popup
+    .querySelector<HTMLElement>(".title em")
+    ?.animate(
+      [
+        { transform: "scale(0.76)" },
+        { transform: "scale(1.1)", offset: 0.65 },
+        { transform: "scale(1)" },
+      ],
+      { duration: 240, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
+    );
 }
 
 let opener: HTMLElement | undefined;
@@ -323,8 +327,7 @@ popup.addEventListener("click", (ev) => {
     }
 
     popup.dataset.theme = next;
-  }
-  else if (collapse) {
+  } else if (collapse) {
     const tabs = selection(view).windows[Number(collapse)]!;
 
     if (!view.collapsed.delete(tabs)) view.collapsed.add(tabs);

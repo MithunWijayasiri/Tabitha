@@ -1,4 +1,8 @@
 export const repo = "https://github.com/MithunWijayasiri/Tabitha";
+export const author = {
+  name: "Mithun Wijayasiri",
+  url: "https://github.com/MithunWijayasiri",
+};
 
 // Read at build time, so the links follow GitHub releases without an edit here.
 // "latest" skips pre-releases. The token avoids CI's shared anonymous rate limit.
