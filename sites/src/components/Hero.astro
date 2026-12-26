@@ -124,8 +124,16 @@ const burst = Array.from({ length: 36 }, (_, i) => {
     height: 100%;
     padding-inline: clamp(1px, 0.2vw, 0.5rem);
     border-left: 1px solid #4a3d31;
+    border-radius: 7px 7px 0 0;
     overflow: hidden;
     white-space: nowrap;
+    transition:
+      flex-grow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      max-width 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      padding-inline 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 140ms,
+      color 140ms,
+      opacity 110ms ease-out;
   }
 
   .tab i {
@@ -147,6 +155,25 @@ const burst = Array.from({ length: 36 }, (_, i) => {
 
   .here + .tab {
     border: 0;
+  }
+
+  @media (hover: hover) {
+    .tab:not(.here, .closing):hover {
+      flex-grow: 14;
+      padding-inline: 0.65rem;
+      border-left-color: transparent;
+      background: #2f251d;
+      color: #fff8e8;
+    }
+  }
+
+  .tab.closing {
+    flex-grow: 0;
+    max-width: 0;
+    padding-inline: 0;
+    border-left-width: 0;
+    opacity: 0;
+    pointer-events: none;
   }
 
   .tab.fresh {
@@ -210,8 +237,28 @@ const burst = Array.from({ length: 36 }, (_, i) => {
     font-weight: 700;
   }
 
-  nav a:not(:hover) {
-    text-decoration-color: transparent;
+  nav a:not([data-slot]) {
+    position: relative;
+    padding-bottom: 3px;
+    text-decoration: none;
+  }
+
+  nav a:not([data-slot])::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  nav a:not([data-slot]):is(:hover, :focus-visible)::after {
+    transform: scaleX(1);
+    transform-origin: left;
   }
 
   .copy {
@@ -358,6 +405,11 @@ const burst = Array.from({ length: 36 }, (_, i) => {
     font-size: 6cqi;
     line-height: 1;
     text-align: center;
+  }
+
+  .label span,
+  .label b {
+    display: inline-block;
   }
 
   .label strong {

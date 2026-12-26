@@ -4,7 +4,7 @@ import {
   resolveKeybinding,
   type CommandId,
 } from "../../../extension/src/core/constants/keymap";
-import { isPlainKey, watchInView } from "./motion";
+import { isPlainKey, still, watchInView } from "./motion";
 import {
   firstView,
   isSaved,
@@ -23,9 +23,12 @@ const find = <T extends HTMLElement>(selector: string) =>
 const popup = find("[data-popup]");
 const search = find<HTMLInputElement>("[data-search]");
 const toast = find("[data-toast]");
+const toastBar = find("[data-toast-bar]");
+const ripple = find("[data-ripple]");
 const palette = find("[data-palette]");
 const paletteInput = palette.querySelector("input")!;
 const paletteList = palette.querySelector("ul")!;
+const paletteOpen = () => "open" in palette.dataset;
 
 const view = firstView({
   id: "current",
@@ -48,9 +51,11 @@ function render() {
 }
 
 let toastTimer = 0;
+let toastBarAnim: Animation | undefined;
 
 function say(message: string, undo?: () => void) {
   clearTimeout(toastTimer);
+  toastBarAnim?.cancel();
   toast.textContent = message;
 
   if (undo) {
@@ -65,7 +70,26 @@ function say(message: string, undo?: () => void) {
     toast.append(button);
   }
 
-  toastTimer = window.setTimeout(() => toast.replaceChildren(), 5000);
+  if (!still) {
+    toast.animate(
+      [
+        { opacity: 0, transform: "translateY(7px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 180, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+
+    if (undo)
+      toastBarAnim = toastBar.animate(
+        [{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }],
+        { duration: 5000, easing: "linear" },
+      );
+  }
+
+  toastTimer = window.setTimeout(() => {
+    toastBarAnim?.cancel();
+    toast.replaceChildren();
+  }, 5000);
 }
 
 function select(id: string) {
@@ -163,20 +187,38 @@ function retag() {
 
   session.tag = names[(names.indexOf(session.tag ?? "") + 1) % names.length];
   render();
+
+  if (still) return;
+
+  popup
+    .querySelector<HTMLElement>(`[data-id="${session.id}"]`)
+    ?.classList.add("retagged");
+  popup
+    .querySelector<HTMLElement>(".title em")
+    ?.animate(
+      [
+        { transform: "scale(0.76)" },
+        { transform: "scale(1.1)", offset: 0.65 },
+        { transform: "scale(1)" },
+      ],
+      { duration: 240, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
+    );
 }
 
 let opener: HTMLElement | undefined;
 
-function togglePalette(open = palette.hidden) {
+function togglePalette(open = !paletteOpen()) {
+  if (open === paletteOpen()) return;
   if (open) opener = document.activeElement as HTMLElement;
 
-  palette.hidden = !open;
+  palette.toggleAttribute("data-open", open);
+  palette.inert = !open;
 
   // The palette covers the rest of the popup, so focus must not reach it.
   for (const part of popup.querySelectorAll<HTMLElement>(
-    ":scope > :not([data-palette])",
+    ":scope > :not([data-palette]):not([data-ripple])",
   ))
-    part.inert = !palette.hidden;
+    part.inert = open;
 
   if (!open) {
     const key = opener?.dataset.key;
@@ -233,11 +275,24 @@ const commands: Record<CommandId, () => void> = {
   delete: remove,
 };
 
+const keyTimers = new Map<CommandId, [down: number, echo: number]>();
+
 function run(id: CommandId) {
   const key = find(`[data-command="${id}"]`);
+  const item = key.parentElement!;
+  const prev = keyTimers.get(id);
+
+  if (prev) {
+    clearTimeout(prev[0]);
+    clearTimeout(prev[1]);
+  }
 
   key.classList.add("down");
-  setTimeout(() => key.classList.remove("down"), 160);
+  item.classList.add("echo");
+  keyTimers.set(id, [
+    window.setTimeout(() => key.classList.remove("down"), 160),
+    window.setTimeout(() => item.classList.remove("echo"), 420),
+  ]);
   if (id !== "palette") togglePalette(false);
   commands[id]();
 }
@@ -251,9 +306,28 @@ popup.addEventListener("click", (ev) => {
 
   if (pick) select(pick);
   else if ("save" in button.dataset) save();
-  else if ("theme" in button.dataset)
-    popup.dataset.theme = popup.dataset.theme === "dark" ? "light" : "dark";
-  else if (collapse) {
+  else if ("theme" in button.dataset) {
+    const next = popup.dataset.theme === "dark" ? "light" : "dark";
+
+    if (!still) {
+      const pr = popup.getBoundingClientRect();
+      const br = button.getBoundingClientRect();
+      const x = `${br.left + br.width / 2 - pr.left}px`;
+      const y = `${br.top + br.height / 2 - pr.top}px`;
+
+      ripple.style.background =
+        next === "dark" ? "rgb(22 22 24 / 0.22)" : "rgb(251 244 226 / 0.35)";
+      ripple.animate(
+        [
+          { clipPath: `circle(0% at ${x} ${y})`, opacity: 1 },
+          { clipPath: `circle(150% at ${x} ${y})`, opacity: 0 },
+        ],
+        { duration: 380, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+      );
+    }
+
+    popup.dataset.theme = next;
+  } else if (collapse) {
     const tabs = selection(view).windows[Number(collapse)]!;
 
     if (!view.collapsed.delete(tabs)) view.collapsed.add(tabs);
@@ -322,10 +396,16 @@ const inView = watchInView(section, (visible) => {
 });
 
 addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && paletteOpen()) {
+    ev.preventDefault();
+    togglePalette(false);
+    return;
+  }
+
   const binding = resolveKeybinding(ev);
 
   if (!binding || !inView()) return;
-  if (binding.id !== "palette" && (!palette.hidden || !isPlainKey(ev))) return;
+  if (binding.id !== "palette" && (paletteOpen() || !isPlainKey(ev))) return;
 
   ev.preventDefault();
   run(binding.id);

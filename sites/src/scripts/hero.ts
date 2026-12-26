@@ -10,10 +10,12 @@ const strip = find("[data-strip]");
 const stage = find("[data-stage]");
 const flying = find("[data-flying]");
 const action = find("[data-action]");
+const label = find("[data-label]");
 const counter = find("[data-count]");
 
 let state: State = "open";
 let busy = false;
+let countTick: Animation | undefined;
 
 const tabs = () => [...strip.querySelectorAll<HTMLElement>("[data-tab]")];
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -73,13 +75,35 @@ async function save() {
   const all = tabs();
   let kept = 0;
 
-  find("[data-label]").textContent = "Saved just now";
+  label.textContent = "Saved just now";
+  if (!still)
+    label.animate(
+      [
+        { opacity: 0, transform: "scale(1.38) rotate(-7deg)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 260, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
+    );
   counter.textContent = "0";
 
   await Promise.all(
     all.map(async (tab, i) => {
       await fly(tab, true, i * 24);
       counter.textContent = String(++kept);
+
+      if (!still) {
+        countTick?.cancel();
+        countTick = counter.animate(
+          [
+            {
+              transform: "translateY(-3px) scale(1.16)",
+              color: "var(--tomato)",
+            },
+            { transform: "none", color: "inherit" },
+          ],
+          { duration: 150, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
+        );
+      }
     }),
   );
 
@@ -98,9 +122,25 @@ async function save() {
 }
 
 async function close() {
-  for (const tab of tabs().reverse()) {
+  const all = tabs().reverse();
+
+  if (still) {
+    for (const tab of all) tab.style.display = "none";
+    enter("closed");
+    return;
+  }
+
+  for (const tab of all) {
+    tab.classList.remove("fresh");
+    tab.classList.add("closing");
+    await wait(14);
+  }
+
+  await wait(160);
+
+  for (const tab of all) {
     tab.style.display = "none";
-    if (!still) await wait(16);
+    tab.classList.remove("closing");
   }
 
   enter("closed");
@@ -159,5 +199,13 @@ if (!still) {
     tab.classList.add("fresh");
     strip.append(tab);
     enter("open");
+    action.animate(
+      [
+        { transform: "none" },
+        { transform: "scale(1.03)" },
+        { transform: "none" },
+      ],
+      { duration: 190, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
+    );
   }, 4200);
 }
