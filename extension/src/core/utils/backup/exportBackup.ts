@@ -1,11 +1,11 @@
 import { EXT_NAME } from "@/core/constants";
-import { notification } from "@/core/state";
+import { notification, settings } from "@/core/state";
 import { sessionStore } from "@/core/utils";
-import { BACKUP_MAGIC } from "@/core/utils/backup/decodeSsf";
-import { compressToUint8Array } from "lz-string";
+import { BACKUP_VERSION } from "@/core/utils/backup/decodeBackup";
+import { get } from "svelte/store";
 import type { Session, SessionSummary } from "@/core/types";
 
-export async function exportBackup(exportCompressed: boolean = false) {
+export async function exportBackup() {
   const date = new Date();
 
   let sessions: Session[];
@@ -35,26 +35,17 @@ export async function exportBackup(exportCompressed: boolean = false) {
     return;
   }
 
-  const fileName = `[${EXT_NAME}:${sessions.length}]${date.toLocaleString([], {
-    dateStyle: "medium",
-    timeStyle: "short",
-  })}.${exportCompressed ? "tab" : "tab.json"}`;
+  // Swedish dates are written YYYY-MM-DD, in local time.
+  const fileName = `${EXT_NAME.toLowerCase()}-backup-${date.toLocaleDateString("sv-SE")}.json`;
 
-  const payload = exportCompressed
-    ? (() => {
-        const magic = new TextEncoder().encode(BACKUP_MAGIC);
-        const compressed = compressToUint8Array(
-          JSON.stringify(sessions),
-        ) as Uint8Array<ArrayBuffer>;
+  await settings.init(); // tags come from storage - never from the defaults
 
-        const bytes = new Uint8Array(magic.length + compressed.length);
-
-        bytes.set(magic);
-        bytes.set(compressed, magic.length);
-
-        return bytes;
-      })()
-    : JSON.stringify({ tabitha: 1, sessions });
+  const payload = JSON.stringify({
+    tabitha: BACKUP_VERSION,
+    exportedAt: date.toISOString(),
+    sessions,
+    tags: get(settings).tags,
+  });
 
   const blob = new Blob([payload]);
 

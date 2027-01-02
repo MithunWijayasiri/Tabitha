@@ -7,7 +7,12 @@ import {
   restoreSessionIntoWindow,
 } from "./utils/browser";
 import { sessionStore } from "@/core/utils/database";
-import { getStorage, getStorageItem, setStorage } from "@/core/utils/storage";
+import {
+  getStorage,
+  getStorageItem,
+  setStorage,
+  STORAGE_PREFIX,
+} from "@/core/utils/storage";
 import { log } from "@/core/utils/log";
 import { formatTimestamp } from "@/core/utils/formatTimestamp";
 import { saveSession } from "@/core/utils/saveSession";
@@ -101,6 +106,8 @@ browser.runtime.onInstalled.addListener((details) => {
   if (details.reason === "update") {
     setStorage({ updated: true });
     migrateTags();
+    // Compressed .tab exports ended with v0.2.1.
+    browser.storage.local.remove(`${STORAGE_PREFIX}exportCompressed`);
   }
 
   const contexts: browser.Menus.ContextType[] = ["page", "action"];

@@ -9,7 +9,7 @@ Guide to what the code does not show. Look up stack, scripts and structure in th
 ## Checks
 
 - Before push: `npm run check` + the affected test cases only. Never run entire suites locally (`npm test`, `test:coverage`, `test:e2e*`) — CI runs them, plus `lint` and both builds.
-  - Never run E2E tests that export or import backup files (`.tab`, `.tab.json`) locally: Sophos blocks the files and the user has to click allow each time. Leave them to CI: `tests/chrome/backup.spec.ts`, and any test in another spec using `exportButton`, `fileInput` or `Import sessions` → filter with `-g`.
+  - Never run E2E tests that export or import backup files (`.json`) locally: Sophos blocks the files and the user has to click allow each time. Leave them to CI: `tests/chrome/backup.spec.ts`, and any test in another spec using `exportButton`, `fileInput` or `Import sessions` → filter with `-g`.
   - Unit (run from `extension/`): `npx vitest run <file>`
   - E2E (run from `extension/`): `npm run build && npx playwright test --project=chromium <spec> -g "<name>"`; Firefox: `build:ff` + `--project=firefox`. Specs run whatever is in `dist/` → rebuild first.
 - UI or browser behavior change → cover it in both E2E suites, including refusal/no-op cases, and check it with the `test-extension` skill before reporting done. Chromium passing proves nothing about Firefox.

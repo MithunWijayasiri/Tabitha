@@ -1,77 +1,85 @@
 import { readFile } from "node:fs/promises";
+import type browser from "webextension-polyfill";
 import { changeSettings, expect, OPTIONS, sessionRows, test } from "./fixtures";
 
-for (const { exportCompressed, extension, start } of [
-  { exportCompressed: true, extension: ".tab", start: "TBTH1" },
-  { exportCompressed: false, extension: ".tab.json", start: '{"tabitha":1,' },
-]) {
-  test(`restores a deleted session from a ${extension} backup`, async ({
-    view,
-    openTabs,
-    openView,
-  }, testInfo) => {
-    await openTabs("Alpha", "Beta");
-    await openView();
-    await changeSettings(view, { exportCompressed });
-    await expect(view.getByRole("link")).toHaveText(["Alpha", "Beta"]);
-    await view.getByRole("button", { name: "Save", exact: true }).click();
+declare const chrome: typeof browser;
 
-    const rows = sessionRows(view);
+test("restores a deleted session and its tag colours from a backup", async ({
+  view,
+  openTabs,
+  openView,
+}, testInfo) => {
+  await openTabs("Alpha", "Beta");
+  await openView();
+  await changeSettings(view, { tags: { Work: 28, Home: 150 } });
+  await expect(view.getByRole("link")).toHaveText(["Alpha", "Beta"]);
+  await view.getByRole("button", { name: "Save", exact: true }).click();
 
-    await expect(rows).toHaveCount(1);
+  const rows = sessionRows(view);
 
-    const title = await rows.getByRole("heading").innerText();
+  await expect(rows).toHaveCount(1);
 
-    await openView(`${OPTIONS}#backup`);
+  const title = await rows.getByRole("heading").innerText();
 
-    const downloading = view.waitForEvent("download");
+  await openView(`${OPTIONS}#backup`);
 
-    await view.getByRole("button", { name: "Export sessions" }).click();
+  const downloading = view.waitForEvent("download");
 
-    const download = await downloading;
+  await view.getByRole("button", { name: "Export sessions" }).click();
 
-    expect(download.suggestedFilename()).toMatch(
-      new RegExp(`${extension.replaceAll(".", "\\.")}$`),
-    );
+  const download = await downloading;
 
-    const file = testInfo.outputPath(`backup${extension}`);
+  expect(download.suggestedFilename()).toMatch(
+    /^tabitha-backup-\d{4}-\d\d-\d\d\.json$/,
+  );
 
-    await download.saveAs(file);
+  const file = testInfo.outputPath("backup.json");
 
-    expect((await readFile(file, "utf8")).startsWith(start)).toBe(true);
+  await download.saveAs(file);
 
-    await openView();
-    await rows.hover();
-    await rows.getByRole("button", { name: "Delete session" }).click();
-    await view
-      .getByRole("dialog")
-      .getByRole("button", { name: "Delete", exact: true })
-      .click();
-    await expect(rows).toHaveCount(0);
-
-    await openView(`${OPTIONS}#backup`);
-
-    const input = view.getByLabel("Import sessions");
-
-    await input.setInputFiles(file);
-    await expect(
-      view.getByRole("status").filter({ hasText: "Imported 1, skipped 0" }),
-    ).toBeVisible();
-
-    // A session that is already stored is not imported twice.
-    await input.setInputFiles(file);
-    await expect(
-      view.getByRole("status").filter({ hasText: "Imported 0, skipped 1" }),
-    ).toBeVisible();
-
-    await openView();
-
-    await expect(rows.getByRole("heading")).toHaveText(title);
-    await rows.getByRole("button", { name: /1 window · 2 tabs/ }).click();
-    await expect(view.getByText(/^Saved /)).toBeVisible();
-    await expect(view.getByRole("link")).toHaveText(["Alpha", "Beta"]);
+  expect(JSON.parse(await readFile(file, "utf8"))).toMatchObject({
+    tabitha: 2,
+    sessions: [{ title }],
+    tags: { Work: 28, Home: 150 },
   });
-}
+
+  await openView();
+  await rows.hover();
+  await rows.getByRole("button", { name: "Delete session" }).click();
+  await view
+    .getByRole("dialog")
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(rows).toHaveCount(0);
+
+  await openView(`${OPTIONS}#backup`);
+  await changeSettings(view, { tags: { Work: 5 } });
+
+  const input = view.getByLabel("Import sessions");
+
+  await input.setInputFiles(file);
+  await expect(
+    view.getByRole("status").filter({ hasText: "Imported 1, skipped 0" }),
+  ).toBeVisible();
+
+  // A missing tag comes back; a colour chosen since the export stays.
+  await expect
+    .poll(() => view.evaluate(() => chrome.storage.local.get("tabitha.tags")))
+    .toEqual({ "tabitha.tags": { Work: 5, Home: 150 } });
+
+  // A session that is already stored is not imported twice.
+  await input.setInputFiles(file);
+  await expect(
+    view.getByRole("status").filter({ hasText: "Imported 0, skipped 1" }),
+  ).toBeVisible();
+
+  await openView();
+
+  await expect(rows.getByRole("heading")).toHaveText(title);
+  await rows.getByRole("button", { name: /1 window · 2 tabs/ }).click();
+  await expect(view.getByText(/^Saved /)).toBeVisible();
+  await expect(view.getByRole("link")).toHaveText(["Alpha", "Beta"]);
+});
 
 test("refuses to export when nothing is saved", async ({ view, openView }) => {
   const downloads: string[] = [];
@@ -102,19 +110,20 @@ test("rejects files that are not backups and adds nothing", async ({
 
   const alert = view.getByRole("alert");
 
-  for (const [name, content, message] of [
-    ["notes.txt", "notes", "Choose a .tab or .tab.json file"],
-    ["corrupt.tab", "TBTH1 not compressed data", "empty or corrupt"],
-    ["garbage.tab.json", "{ not json", "empty or corrupt"],
+  for (const [name, content] of [
+    ["notes.txt", "notes"],
+    ["garbage.json", "{ not json"],
     [
-      "other-version.tab.json",
-      '{"tabitha":2,"sessions":[{"id":"a","title":"b","windows":[]}]}',
-      "empty or corrupt",
+      "newer-version.json",
+      '{"tabitha":3,"sessions":[{"id":"a","title":"b","windows":[]}],"tags":{}}',
     ],
     [
-      "no-windows.tab.json",
-      '{"tabitha":1,"sessions":[{"id":"a","title":"b"}]}',
-      "empty or corrupt",
+      "no-windows.json",
+      '{"tabitha":2,"sessions":[{"id":"a","title":"b"}],"tags":{}}',
+    ],
+    [
+      "bad-tags.json",
+      '{"tabitha":2,"sessions":[{"id":"a","title":"b","windows":[]}],"tags":{"Work":"red"}}',
     ],
   ] as const) {
     await view.getByLabel("Import sessions").setInputFiles({
@@ -123,7 +132,7 @@ test("rejects files that are not backups and adds nothing", async ({
       buffer: Buffer.from(content),
     });
 
-    await expect(alert, name).toContainText(message);
+    await expect(alert, name).toContainText("not a Tabitha backup");
 
     // Cleared, so the next file cannot pass on this one's message.
     await view.getByRole("button", { name: "Dismiss" }).click();

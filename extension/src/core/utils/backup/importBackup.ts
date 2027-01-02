@@ -1,5 +1,6 @@
-import { notification, sessions } from "@/core/state";
-import { decodeSsf } from "@/core/utils/backup/decodeSsf";
+import { notification, sessions, settings } from "@/core/state";
+import { decodeBackup } from "@/core/utils/backup/decodeBackup";
+import { get } from "svelte/store";
 
 export async function importBackup(event: Event) {
   const input = event.target as HTMLInputElement;
@@ -8,26 +9,24 @@ export async function importBackup(event: Event) {
   // Otherwise choosing the same file again fires no change event.
   input.value = "";
 
-  const ext = file.name.match(/\.tab(\.json)?$/)?.[0];
-
-  if (!ext)
-    return notification.error(
-      "Choose a .tab or .tab.json file",
-      "Unsupported file type",
-    );
-
   try {
-    const data = new Uint8Array(await file.arrayBuffer());
+    const backup = decodeBackup(await file.text());
 
-    const imported = decodeSsf(data);
-
-    if (!imported?.length)
+    if (!backup?.sessions.length)
       return notification.error(
         "Choose a valid backup file",
-        "This file is empty or corrupt",
+        "This file is empty or not a Tabitha backup",
       );
 
-    await sessions.addBackup(imported);
+    if (!(await sessions.addBackup(backup.sessions))) return;
+
+    await settings.init(); // tags come from storage - never from the defaults
+
+    const { tags } = get(settings);
+
+    // Colours already chosen here win over the ones in the file.
+    if (Object.keys(backup.tags).some((name) => !Object.hasOwn(tags, name)))
+      await settings.changeSetting("tags", { ...backup.tags, ...tags });
   } catch (error) {
     notification.error("Import failed", (error as Error).message);
   }

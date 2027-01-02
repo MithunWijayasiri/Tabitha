@@ -1,6 +1,6 @@
 <script lang="ts">
   import { settings } from "@/core/state";
-  import { ConfirmModal, Row, Section, Switch } from "@/core/components";
+  import { ConfirmModal, Row, Section } from "@/core/components";
   import { exportBackup, importBackup, scheduleAutoSave } from "@/core/utils";
 
   let resetShow = false;
@@ -17,24 +17,14 @@
 </script>
 
 <Section title="Backup">
-  <Row title="Export" description="Writes every saved session to one file.">
-    <button
-      type="button"
-      class="btn btn-primary"
-      on:click={() => exportBackup($settings.exportCompressed)}
-    >
+  <Row
+    title="Export"
+    description="Writes every saved session and tag colour to one file."
+  >
+    <button type="button" class="btn btn-primary" on:click={exportBackup}>
       Export sessions
     </button>
   </Row>
-
-  <Switch
-    title="Compress the export file"
-    description="Writes a .tab file. Turn this off to write readable .tab.json instead."
-    checked={$settings.exportCompressed}
-    on:change={() => {
-      settings.changeSetting("exportCompressed", !$settings.exportCompressed);
-    }}
-  />
 
   <Row
     title="Import"
@@ -46,7 +36,7 @@
         type="file"
         class="hidden"
         on:change={importBackup}
-        accept=".tab, .tab.json, .txt"
+        accept=".json"
       />
     </label>
   </Row>

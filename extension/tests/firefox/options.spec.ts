@@ -6,7 +6,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import lz from "lz-string";
 import { By, Key } from "selenium-webdriver";
 import {
   dialogButton,
@@ -69,75 +68,71 @@ test("the hash picks the options page", async ({ app }) => {
   await expect.poll(headings).toEqual(["General"]);
 });
 
-for (const { extension, compressed } of [
-  { extension: ".tab", compressed: true },
-  { extension: ".tab.json", compressed: false },
-]) {
-  test(`a ${extension} export imports the deleted session again`, async ({
-    app,
-  }) => {
-    await app.openPages("Alpha");
-    const view = await app.openExtension(FULL_VIEW);
-    await app.saveSession("Work");
+test("an export imports the deleted session and its tag colours again", async ({
+  app,
+}) => {
+  await app.openPages("Alpha");
+  const view = await app.openExtension(FULL_VIEW);
+  await app.saveSession("Work");
 
-    const options = await app.openExtension(`${OPTIONS}#backup`);
+  const options = await app.openExtension(`${OPTIONS}#backup`);
 
-    if (!compressed) await app.click(switchLabel("Compress the export file"));
-    await expect
-      .poll(() => isOn(app, "Compress the export file"))
-      .toBe(compressed);
+  await app.setSettings({ tags: { Work: 28, Home: 150 } });
+  await app.click(exportButton);
 
-    await app.click(exportButton);
+  // A `.part` file sits beside the empty target until the download is complete.
+  const downloads = () =>
+    existsSync(app.downloadDir) ? readdirSync(app.downloadDir) : [];
 
-    // A `.part` file sits beside the empty target until the download is complete.
-    const downloads = () =>
-      existsSync(app.downloadDir) ? readdirSync(app.downloadDir) : [];
+  await expect
+    .poll(() => {
+      const [name, ...others] = downloads();
 
-    await expect
-      .poll(() => {
-        const [name, ...others] = downloads();
+      return (
+        !!name &&
+        !others.length &&
+        statSync(path.join(app.downloadDir, name)).size > 0
+      );
+    })
+    .toBe(true);
 
-        return (
-          !!name &&
-          !others.length &&
-          statSync(path.join(app.downloadDir, name)).size > 0
-        );
-      })
-      .toBe(true);
+  const [name] = downloads();
+  const file = path.join(app.downloadDir, name!);
+  const content = readFileSync(file, "utf8");
 
-    const [name] = downloads();
-    const file = path.join(app.downloadDir, name!);
-    const content = readFileSync(file, "utf8");
-
-    expect(name!.endsWith(extension)).toBe(true);
-    if (compressed) expect(content.startsWith("TBTH1")).toBe(true);
-    else
-      expect(JSON.parse(content)).toMatchObject({
-        tabitha: 1,
-        sessions: [{ title: "Work" }],
-      });
-
-    await app.driver.switchTo().window(view);
-    await app.rowAction("Work", "Delete session");
-    await app.click(dialogButton("Delete"));
-    await expect.poll(() => app.sessionTitles()).toEqual([]);
-
-    await app.driver.switchTo().window(options);
-    await app.driver.findElement(fileInput).sendKeys(file);
-    await expect
-      .poll(async () => (await app.texts('[role="status"]')).join())
-      .toContain("Imported 1, skipped 0");
-
-    await app.driver.switchTo().window(view);
-    await expect.poll(() => app.sessionTitles()).toEqual(["Work"]);
-    await app.click(By.xpath('//li//button[h2[.="Work"]]'));
-    await expect
-      .poll(() => app.texts('li a[target="_blank"]'))
-      .toEqual(["Alpha"]);
+  expect(name).toMatch(/^tabitha-backup-\d{4}-\d\d-\d\d\.json$/);
+  expect(JSON.parse(content)).toMatchObject({
+    tabitha: 2,
+    sessions: [{ title: "Work" }],
+    tags: { Work: 28, Home: 150 },
   });
-}
 
-test("shows favicons from old and new backups", async ({ app }, testInfo) => {
+  await app.driver.switchTo().window(view);
+  await app.rowAction("Work", "Delete session");
+  await app.click(dialogButton("Delete"));
+  await expect.poll(() => app.sessionTitles()).toEqual([]);
+
+  await app.driver.switchTo().window(options);
+  await app.setSettings({ tags: { Work: 5 } });
+  await app.driver.findElement(fileInput).sendKeys(file);
+  await expect
+    .poll(async () => (await app.texts('[role="status"]')).join())
+    .toContain("Imported 1, skipped 0");
+
+  // A missing tag comes back; a colour chosen since the export stays.
+  await expect
+    .poll(() => app.getSetting("tags"))
+    .toEqual({ Work: 5, Home: 150 });
+
+  await app.driver.switchTo().window(view);
+  await expect.poll(() => app.sessionTitles()).toEqual(["Work"]);
+  await app.click(By.xpath('//li//button[h2[.="Work"]]'));
+  await expect
+    .poll(() => app.texts('li a[target="_blank"]'))
+    .toEqual(["Alpha"]);
+});
+
+test("shows favicons from a backup", async ({ app }, testInfo) => {
   const icon = (color: string) =>
     `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'><rect width='16' height='16' fill='${color}'/></svg>`;
 
@@ -149,12 +144,13 @@ test("shows favicons from old and new backups", async ({ app }, testInfo) => {
     active: false,
   });
 
-  const file = testInfo.outputPath("icons.tab.json");
+  const file = testInfo.outputPath("icons.json");
 
   writeFileSync(
     file,
     JSON.stringify({
-      tabitha: 1,
+      tabitha: 2,
+      tags: {},
       sessions: [
         {
           id: "00000000-0000-4000-8000-000000000001",
@@ -166,9 +162,8 @@ test("shows favicons from old and new backups", async ({ app }, testInfo) => {
             {
               id: 1,
               tabs: [
-                // Compressed is how v0.2.0 and earlier stored icons.
-                tab(1, "Old", lz.compress(icon("red"))),
-                tab(2, "New", icon("blue")),
+                tab(1, "Alpha", icon("red")),
+                tab(2, "Beta", icon("blue")),
               ],
             },
           ],
@@ -187,7 +182,7 @@ test("shows favicons from old and new backups", async ({ app }, testInfo) => {
   await app.click(By.xpath('//li//button[h2[.="Icons"]]'));
   await expect
     .poll(() => app.texts('li a[target="_blank"]'))
-    .toEqual(["Old", "New"]);
+    .toEqual(["Alpha", "Beta"]);
   expect(
     await app.run(
       'return [...document.querySelectorAll("li img")].map((img) => img.getAttribute("src"))',

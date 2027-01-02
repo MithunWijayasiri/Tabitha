@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   onAlarm: undefined as unknown as (alarm: { name: string }) => void,
   onInstalled: undefined as unknown as (details: { reason: string }) => void,
   setStorage: vi.fn(),
+  removeStorage: vi.fn(),
   getAlarm: vi.fn(),
   createAlarm: vi.fn(),
   clearAlarm: vi.fn(),
@@ -43,6 +44,7 @@ vi.mock("webextension-polyfill", () => {
             ? { [keys]: mocks.stored[keys] }
             : { ...keys, ...mocks.stored },
         set: mocks.setStorage,
+        remove: mocks.removeStorage,
       },
     },
   };
@@ -171,9 +173,18 @@ describe("update", () => {
     ]);
   });
 
+  it("removes the dropped export setting", async () => {
+    await install("update", {});
+
+    expect(mocks.removeStorage).toHaveBeenCalledWith(
+      "tabitha.exportCompressed",
+    );
+  });
+
   it("touches nothing on a fresh install", async () => {
     await install("install", undefined);
 
     expect(mocks.setStorage).not.toHaveBeenCalled();
+    expect(mocks.removeStorage).not.toHaveBeenCalled();
   });
 });

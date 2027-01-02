@@ -1,80 +1,111 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
-import type { Session } from "@/core/types";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { importBackup } from "./importBackup";
 
-const { notification, sessions, decodeSsf } = vi.hoisted(() => ({
-  notification: { error: vi.fn() },
-  sessions: { addBackup: vi.fn(async () => {}) },
-  decodeSsf: vi.fn(),
-}));
+const { notification, sessions, settings, changeSetting, tags } = vi.hoisted(
+  () => {
+    const tags: { current: Record<string, number> } = { current: {} };
+    const changeSetting = vi.fn();
 
-vi.mock("@/core/state", () => ({ notification, sessions }));
-vi.mock("@/core/utils/backup/decodeSsf", () => ({ decodeSsf }));
+    return {
+      tags,
+      changeSetting,
+      notification: { error: vi.fn() },
+      sessions: { addBackup: vi.fn() },
+      settings: {
+        init: async () => {},
+        changeSetting,
+        subscribe(run: (value: unknown) => void) {
+          run({ tags: tags.current });
 
-function fileEvent(name: string): Event {
-  const file = { name, arrayBuffer: async () => new ArrayBuffer(1) };
+          return () => {};
+        },
+      },
+    };
+  },
+);
 
-  return { target: { files: [file] } } as unknown as Event;
-}
+vi.mock("@/core/state", () => ({ notification, sessions, settings }));
+
+const saved = [{ id: "a", title: "A", windows: [] }];
+
+const fileEvent = (content: unknown) =>
+  ({
+    target: {
+      value: "chosen",
+      files: [new File([JSON.stringify(content)], "backup.json")],
+    },
+  }) as unknown as Event;
 
 beforeEach(() => {
-  notification.error.mockClear();
-  sessions.addBackup.mockClear();
-  decodeSsf.mockReset();
+  vi.clearAllMocks();
+  sessions.addBackup.mockResolvedValue(true);
+  tags.current = {};
 });
 
 describe("importBackup", () => {
-  it("rejects an unsupported file extension", async () => {
-    await importBackup(fileEvent("backup.zip"));
+  for (const [name, content] of [
+    ["is not a backup", { some: "file" }],
+    ["holds no sessions", { tabitha: 2, sessions: [], tags: { Work: 28 } }],
+  ] as const) {
+    it(`rejects a file that ${name}`, async () => {
+      await importBackup(fileEvent(content));
 
-    expect(notification.error).toHaveBeenCalledWith(
-      "Choose a .tab or .tab.json file",
-      "Unsupported file type",
-    );
-    expect(sessions.addBackup).not.toHaveBeenCalled();
-  });
-
-  it("rejects an empty or corrupt decode result", async () => {
-    decodeSsf.mockReturnValueOnce([]);
-
-    await importBackup(fileEvent("backup.tab"));
-
-    expect(notification.error).toHaveBeenCalledWith(
-      "Choose a valid backup file",
-      "This file is empty or corrupt",
-    );
-    expect(sessions.addBackup).not.toHaveBeenCalled();
-  });
+      expect(notification.error).toHaveBeenCalledWith(
+        "Choose a valid backup file",
+        "This file is empty or not a Tabitha backup",
+      );
+      expect(sessions.addBackup).not.toHaveBeenCalled();
+      expect(changeSetting).not.toHaveBeenCalled();
+    });
+  }
 
   it("resets the input so the same file can be chosen again", async () => {
-    const event = fileEvent("backup.zip");
+    const event = fileEvent({});
 
     await importBackup(event);
 
     expect((event.target as HTMLInputElement).value).toBe("");
   });
 
-  it("writes decoded sessions through the sessions store", async () => {
-    const decoded = [{ id: "a" }] as unknown as Session[];
+  it("adds missing tags and keeps the colours already chosen", async () => {
+    tags.current = { Work: 5 };
 
-    decodeSsf.mockReturnValueOnce(decoded);
+    await importBackup(
+      fileEvent({ tabitha: 2, sessions: saved, tags: { Work: 28, Home: 150 } }),
+    );
 
-    await importBackup(fileEvent("backup.tab"));
-
-    expect(sessions.addBackup).toHaveBeenCalledWith(decoded);
+    expect(sessions.addBackup).toHaveBeenCalledWith(saved);
+    expect(changeSetting).toHaveBeenCalledWith("tags", { Work: 5, Home: 150 });
   });
 
-  it("reports a decode failure", async () => {
-    decodeSsf.mockImplementationOnce(() => {
-      throw new Error("bad magic");
-    });
+  it("leaves the tags alone when none are missing", async () => {
+    tags.current = { Work: 5 };
 
-    await importBackup(fileEvent("backup.tab"));
-
-    expect(notification.error).toHaveBeenCalledWith(
-      "Import failed",
-      "bad magic",
+    await importBackup(
+      fileEvent({ tabitha: 2, sessions: saved, tags: { Work: 28 } }),
     );
-    expect(sessions.addBackup).not.toHaveBeenCalled();
+
+    expect(changeSetting).not.toHaveBeenCalled();
+  });
+
+  it("adds no tags when the sessions could not be written", async () => {
+    sessions.addBackup.mockResolvedValue(false);
+
+    await importBackup(
+      fileEvent({ tabitha: 2, sessions: saved, tags: { Work: 28 } }),
+    );
+
+    expect(changeSetting).not.toHaveBeenCalled();
+  });
+
+  it("reports a file that cannot be read", async () => {
+    const event = fileEvent({});
+
+    (event.target as HTMLInputElement).files![0]!.text = () =>
+      Promise.reject(new Error("gone"));
+
+    await importBackup(event);
+
+    expect(notification.error).toHaveBeenCalledWith("Import failed", "gone");
   });
 });
