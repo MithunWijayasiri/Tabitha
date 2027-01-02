@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths:
       - "sites/**"
+      - "package.json"
+      - "package-lock.json"
       # The page renders its shortcuts from this file.
       - "extension/src/core/constants/keymap.ts"
       # The popup demo embeds these.

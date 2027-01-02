@@ -32,7 +32,6 @@ Nothing is sent anywhere. Sessions live in your own browser, and the only way da
 No store listing yet, so build it and load it unpacked.
 
 ```bash
-cd extension
 npm install
 npm run build        # Chromium
 npm run build:ff     # Firefox
@@ -41,7 +40,7 @@ npm run build:ff     # Firefox
 - **Chrome, Edge, Opera** — open `chrome://extensions`, turn on Developer mode, click **Load unpacked**, pick `extension/dist/chrome/`.
 - **Firefox** — open `about:debugging`, click **This Firefox**, then **Load Temporary Add-on**, pick any file in `extension/dist/firefox/`.
 
-Or let `web-ext` open a clean profile with it already loaded:
+Or let `web-ext` open a clean profile with it already loaded (from `extension/`):
 
 ```bash
 npm run open         # Chromium
@@ -63,13 +62,18 @@ npm run open:ff      # Firefox
 
 ## Development
 
-The extension is in `extension/`, and the landing page is in `sites/`. Run these from `extension/`:
+The extension is in `extension/`, and the landing page is in `sites/`. Run from the repo root:
+
+```bash
+npm run check    # svelte-check and astro check
+npm run lint     # prettier --check and eslint
+npm run test     # vitest
+```
+
+Run from `extension/`:
 
 ```bash
 npm run dev      # Chromium, with hot reload
-npm run check    # svelte-check, the type gate
-npm run lint     # prettier --check and eslint
-npm run test     # vitest
 npm run test:e2e # builds, then Chromium and Firefox E2E (first: npx playwright install chromium)
 ```
 
