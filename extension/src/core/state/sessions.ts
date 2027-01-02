@@ -286,7 +286,7 @@ export const sessions = (() => {
     return generated.id;
   }
 
-  /** False when the write failed. */
+  /** Number added, or `null` when the write failed. */
   async function addBackup(imported: Session[]) {
     let added: Session[];
 
@@ -295,7 +295,7 @@ export const sessions = (() => {
     } catch (error) {
       notification.error("Import failed", (error as Error).message);
 
-      return false;
+      return null;
     }
 
     // Nothing added: a broadcast would still drop other contexts' delete undo.
@@ -307,11 +307,7 @@ export const sessions = (() => {
       sendMessage({ message: "sessionsReload" });
     }
 
-    notification.success(
-      `Imported ${added.length}, skipped ${imported.length - added.length}`,
-    );
-
-    return true;
+    return added.length;
   }
 
   // `announce` runs once the write lands.

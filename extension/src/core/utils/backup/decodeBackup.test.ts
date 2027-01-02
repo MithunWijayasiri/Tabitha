@@ -95,6 +95,14 @@ describe("decodeBackup", () => {
     });
   }
 
+  it("rejects a tag with an overflowing hue", () => {
+    expect(
+      decodeBackup(
+        `{"tabitha":2,"sessions":[${JSON.stringify(session)}],"tags":{"Work":1e309}}`,
+      ),
+    ).toBeNull();
+  });
+
   it("rejects text that is not JSON", () => {
     expect(decodeBackup("{ cut off")).toBeNull();
   });
