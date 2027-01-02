@@ -60,13 +60,13 @@
             aria-hidden="true"
             class="h-[7px] w-[7px] flex-none rounded-full {dot}"
           ></span>
-          <span class="flex-none text-xs font-semibold text-ink"
-            >{message.msg}</span
-          >
+          <span class="flex-none text-xs font-semibold text-ink">
+            {message.msg}
+          </span>
           {#if message.detail}
-            <span class="truncate text-[11px] text-ink-muted"
-              >{message.detail}</span
-            >
+            <span class="truncate text-[11px] text-ink-muted">
+              {message.detail}
+            </span>
           {/if}
           {#if message.action}
             <button

@@ -47,8 +47,10 @@
         <button
           class="rounded border border-line px-4 py-1.5 text-xs font-semibold text-ink-muted hover:bg-panel-alt hover:text-ink"
           type="button"
-          on:click={() => (open = false)}>Cancel</button
+          on:click={() => (open = false)}
         >
+          Cancel
+        </button>
         <slot name="footer" />
       </div>
     {/if}

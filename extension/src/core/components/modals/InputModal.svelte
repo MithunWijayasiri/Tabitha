@@ -42,9 +42,9 @@
 </script>
 
 <Modal bind:open>
-  <svelte:fragment slot="header"
-    >{type === "Save" ? "Save session" : "Rename session"}</svelte:fragment
-  >
+  <svelte:fragment slot="header">
+    {type === "Save" ? "Save session" : "Rename session"}
+  </svelte:fragment>
 
   <svelte:fragment slot="content">
     <label class="flex w-[24rem] flex-col gap-2">
@@ -76,6 +76,8 @@
     slot="footer"
     type="button"
     class="rounded bg-accent px-4 py-1.5 text-xs font-semibold text-accent-content hover:bg-accent-focus disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-faint"
-    on:click={submit}>{type === "Save" ? "Save" : "Rename"}</button
+    on:click={submit}
   >
+    {type === "Save" ? "Save" : "Rename"}
+  </button>
 </Modal>

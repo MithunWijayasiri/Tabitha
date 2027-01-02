@@ -88,8 +88,9 @@
     {#if domain}
       <span
         class="max-w-[9rem] flex-none truncate font-mono text-[10px] text-ink-faint"
-        >{domain}</span
       >
+        {domain}
+      </span>
     {/if}
 
     <IconButton

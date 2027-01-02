@@ -97,8 +97,10 @@
           class="rounded-md px-4 py-2.5 text-base font-medium transition-colors {entry ===
           page
             ? 'bg-accent text-accent-content'
-            : 'text-ink-muted hover:bg-panel hover:text-ink'}">{entry.title}</a
+            : 'text-ink-muted hover:bg-panel hover:text-ink'}"
         >
+          {entry.title}
+        </a>
       {/each}
     </nav>
 

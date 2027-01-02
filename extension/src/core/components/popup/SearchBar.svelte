@@ -42,7 +42,8 @@
     <kbd
       aria-hidden="true"
       class="pointer-events-none select-none rounded border border-line/80 px-1 py-0.5 font-mono text-[9px] leading-none text-ink-faint"
-      >F</kbd
     >
+      F
+    </kbd>
   {/if}
 </div>
