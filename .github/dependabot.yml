@@ -1,9 +1,14 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: /extension
+    directory: /
     schedule:
       interval: monthly
+    ignore:
+      # typescript-eslint and @astrojs/check do not support TypeScript 7 yet.
+      - dependency-name: "typescript"
+        update-types:
+          - "version-update:semver-major"
     groups:
       # Peer-linked pairs: a major bump of one alone fails `npm ci`.
       vitest:
@@ -19,18 +24,6 @@ updates:
         update-types:
           - major
       npm:
-        patterns:
-          - "*"
-        update-types:
-          - minor
-          - patch
-
-  - package-ecosystem: npm
-    directory: /sites
-    schedule:
-      interval: monthly
-    groups:
-      site:
         patterns:
           - "*"
         update-types:

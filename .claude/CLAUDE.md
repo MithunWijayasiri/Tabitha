@@ -2,7 +2,7 @@
 
 Guide to what the code does not show. Look up stack, scripts and structure in the code.
 
-- `extension/`: browser extension for saving and restoring tab sessions, Chromium + Firefox. `sites/`: landing page, separate npm project. Run commands from the folder being changed.
+- npm workspaces at root (`extension/`, `sites/`): `lint` and `format` run at root; `extension/` builds the browser extension (Chromium + Firefox), `sites/` builds the landing page.
 - Paths here and in `.claude/rules/` are relative to `extension/`, except `.claude/`, `.github/`, `docs/`, `sites/` and rule `paths:` globs (from repo root).
 - `.claude/rules/` load by path. Change contradicts or extends a rule or this file → update it in the same change. Add only what the code cannot show.
 
@@ -10,8 +10,8 @@ Guide to what the code does not show. Look up stack, scripts and structure in th
 
 - Before push: `npm run check` + the affected test cases only. Never run entire suites locally (`npm test`, `test:coverage`, `test:e2e*`) — CI runs them, plus `lint` and both builds.
   - Never run E2E tests that export or import backup files (`.tab`, `.tab.json`) locally: Sophos blocks the files and the user has to click allow each time. Leave them to CI: `tests/chrome/backup.spec.ts`, and any test in another spec using `exportButton`, `fileInput` or `Import sessions` → filter with `-g`.
-  - Unit: `npx vitest run <file>`
-  - E2E: `npm run build && npx playwright test --project=chromium <spec> -g "<name>"`; Firefox: `build:ff` + `--project=firefox`. Specs run whatever is in `dist/` → rebuild first.
+  - Unit (run from `extension/`): `npx vitest run <file>`
+  - E2E (run from `extension/`): `npm run build && npx playwright test --project=chromium <spec> -g "<name>"`; Firefox: `build:ff` + `--project=firefox`. Specs run whatever is in `dist/` → rebuild first.
 - UI or browser behavior change → cover it in both E2E suites, including refusal/no-op cases, and check it with the `test-extension` skill before reporting done. Chromium passing proves nothing about Firefox.
 - Never leave a gap you can close, such as "not tested in Firefox". Cannot verify something → ask the user to do it and say what to check.
 - `test.fail()` in a spec = known product bug in the assertion after it. Fixing the bug → delete that line.

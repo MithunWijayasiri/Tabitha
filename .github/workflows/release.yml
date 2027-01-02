@@ -53,10 +53,13 @@ jobs:
             { echo "::error::Release from a branch, got: $GITHUB_REF"; exit 1; }
           [[ -z "$EXACT" || "$EXACT" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
             { echo "::error::Version must look like 1.2.3, got: $EXACT"; exit 1; }
-          tag=$(npm version "${EXACT:-$BUMP}" --no-git-tag-version)
+          # Without --no-workspaces-update npm installs every dependency here.
+          npm version "${EXACT:-$BUMP}" --no-git-tag-version --no-workspaces-update
+          version=$(node -p "require('./package.json').version")
+          tag="v${version}"
           git rev-parse -q --verify "refs/tags/$tag" >/dev/null &&
             { echo "::error::Tag $tag already exists"; exit 1; }
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "## Releasing $tag" >> "$GITHUB_STEP_SUMMARY"
 
   verify:
@@ -68,12 +71,14 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version-file: extension/package.json
+          node-version-file: package.json
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
+        working-directory: .
       - run: npm run check
       - run: npm run lint
+        working-directory: .
       - run: npm test
 
   release:
@@ -90,10 +95,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version-file: extension/package.json
+          node-version-file: package.json
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: package-lock.json
       - run: npm ci
+        working-directory: .
 
       - name: Bump version
         run: npm version "$VERSION" --no-git-tag-version
@@ -113,13 +119,14 @@ jobs:
       # Pushed before signing: AMO accepts a version number only once, so a push
       # failure after signing would burn the version.
       - name: Commit version bump and tag
+        working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh auth setup-git
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
+          git add extension/package.json package-lock.json
           git commit -m "chore(release): v${VERSION}"
           git tag "v${VERSION}"
           git push --atomic origin "HEAD:${GITHUB_REF}" "v${VERSION}"

@@ -2,7 +2,17 @@
 
 Commands and tips for working on Tabitha. How the build works: [`BUILD.md`](./BUILD.md).
 
-Needs Node 22. Run `npm install` in `extension/` and in `sites/`; they are separate projects.
+Needs Node 22.23.4+. Run `npm install` at the repo root (`extension/` and `sites/` are npm workspaces).
+
+## Root
+
+Run from the repo root.
+
+| Command | What it does |
+| --- | --- |
+| `npm run check` | `svelte-check` and `astro check` |
+| `npm run lint` | Prettier check (whole repo) and ESLint |
+| `npm run format` | Prettier write (whole repo) |
 
 ## Extension
 
@@ -15,8 +25,6 @@ Run from `extension/`.
 | `npm run build:ff` | Firefox production build → `dist/firefox/` |
 | `npm run open` / `npm run open:ff` | Open a clean browser profile with the build loaded |
 | `npm run check` | `svelte-check`, the only type check |
-| `npm run lint` | Prettier check (whole repo) and ESLint |
-| `npm run format` | Prettier write (whole repo) |
 | `npm test` | All unit tests |
 | `npm run test:watch` | Unit tests in watch mode |
 | `npm run test:coverage` | Unit tests with coverage → `coverage/lcov.info` |

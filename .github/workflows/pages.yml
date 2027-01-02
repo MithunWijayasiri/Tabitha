@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths:
       - "sites/**"
+      - "package.json"
+      - "package-lock.json"
       # The page renders its shortcuts from this file.
       - "extension/src/core/constants/keymap.ts"
       # The popup demo embeds these.
@@ -44,15 +46,13 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: extension/package.json
+          node-version-file: package.json
           cache: npm
-          cache-dependency-path: sites/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - run: npm ci
-        working-directory: sites
 
-      - run: npm run build
-        working-directory: sites
+      - run: npm run build -w tabitha-site
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
