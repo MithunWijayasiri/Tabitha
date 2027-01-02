@@ -226,12 +226,22 @@ test("bad and repeated imports add nothing", async ({ app }, testInfo) => {
     return target;
   };
 
-  const unsupported = file("backup.txt", "not a backup");
-  const corrupt = file("corrupt.tab", "TBTH1not compressed data");
-  const valid = file(
-    "valid.tab.json",
+  const corrupt = file("corrupt.json", "{ not json");
+  const badTab = file(
+    "bad-tab.json",
     JSON.stringify({
-      tabitha: 1,
+      tabitha: 2,
+      tags: {},
+      sessions: [
+        { id: "a", title: "b", dateSaved: 1, windows: [{ tabs: [null] }] },
+      ],
+    }),
+  );
+  const valid = file(
+    "valid.json",
+    JSON.stringify({
+      tabitha: 2,
+      tags: {},
       sessions: [
         {
           id: "cda86272-8ac1-4185-a8b9-0b3b5ccf3cf7",
@@ -253,13 +263,15 @@ test("bad and repeated imports add nothing", async ({ app }, testInfo) => {
     app.driver.findElement(fileInput).sendKeys(target);
 
   await app.find(exportButton);
-  await choose(unsupported);
-  await expect.poll(() => alerts(app)).toContain("Unsupported file type");
 
-  await choose(corrupt);
-  await expect
-    .poll(() => alerts(app))
-    .toContain("This file is empty or corrupt");
+  for (const bad of [corrupt, badTab]) {
+    await choose(bad);
+    await expect.poll(() => alerts(app)).toContain("not a Tabitha backup");
+
+    // Cleared, so the next file cannot pass on this one's message.
+    await app.click(By.css('[aria-label="Dismiss"]'));
+    await expect.poll(() => alerts(app)).toBe("");
+  }
 
   await choose(valid);
   await expect.poll(() => statuses(app)).toContain("Imported 1, skipped 0");

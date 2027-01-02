@@ -93,7 +93,6 @@ export interface Settings {
   tags: Record<string, number>;
   doNotAskForTitle: boolean;
   excludePinned: boolean;
-  exportCompressed: boolean;
   sortMethod: SortMethod;
   tagsFilter: "__all__" | (string & NonNullable<unknown>);
   updated: boolean;

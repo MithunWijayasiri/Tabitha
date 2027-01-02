@@ -208,7 +208,7 @@ function build(available: Partial<CommandPorts>): Command[] {
     {
       title: "Export sessions to a file",
       palette: true,
-      run: () => exportBackup(get(settings).exportCompressed),
+      run: () => exportBackup(),
     },
     { title: "Switch theme", palette: true, run: switchTheme },
     { title: "Open full view", palette: true, run: openFullView },

@@ -1,5 +1,4 @@
 import type { BrowserContext, Page } from "@playwright/test";
-import lz from "lz-string";
 import type { Server } from "../server";
 import {
   changeSettings,
@@ -238,7 +237,7 @@ test("restores tabs unloaded and loads each one when it is shown", async ({
   expect(beta.url()).toContain(stub);
 });
 
-test("shows and restores favicons from old and new backups", async ({
+test("shows and restores favicons from a backup", async ({
   context,
   view,
   server,
@@ -260,11 +259,12 @@ test("shows and restores favicons from old and new backups", async ({
 
   await openView(`${OPTIONS}#backup`);
   await view.getByLabel("Import sessions").setInputFiles({
-    name: "icons.tab.json",
+    name: "icons.json",
     mimeType: "application/json",
     buffer: Buffer.from(
       JSON.stringify({
-        tabitha: 1,
+        tabitha: 2,
+        tags: {},
         sessions: [
           {
             id: "00000000-0000-4000-8000-000000000001",
@@ -276,9 +276,8 @@ test("shows and restores favicons from old and new backups", async ({
               {
                 id: 1,
                 tabs: [
-                  // Compressed is how v0.2.0 and earlier stored icons.
-                  tab(1, "Old", lz.compress(icon("red"))),
-                  tab(2, "New", icon("blue")),
+                  tab(1, "Alpha", icon("red")),
+                  tab(2, "Beta", icon("blue")),
                 ],
               },
             ],
@@ -296,7 +295,7 @@ test("shows and restores favicons from old and new backups", async ({
   const rows = sessionRows(view);
 
   await rows.getByRole("button", { name: /1 window · 2 tabs/ }).click();
-  await expect(view.getByRole("link")).toHaveText(["Old", "New"]);
+  await expect(view.getByRole("link")).toHaveText(["Alpha", "Beta"]);
 
   const icons = view.locator("li img");
 

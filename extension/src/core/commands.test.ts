@@ -40,7 +40,6 @@ const mocks = vi.hoisted(() => {
     selection: store<unknown>(undefined),
     settings: store({
       doNotAskForTitle: false,
-      exportCompressed: false,
       theme: "system" as "system" | "light" | "dark",
     }),
     changeSetting: vi.fn(),
@@ -104,7 +103,6 @@ beforeEach(() => {
   mocks.currentSession.set(undefined);
   mocks.settings.set({
     doNotAskForTitle: false,
-    exportCompressed: false,
     theme: "system",
   });
 
@@ -158,7 +156,6 @@ describe("save", () => {
     mocks.currentSession.set(session);
     mocks.settings.set({
       doNotAskForTitle: true,
-      exportCompressed: false,
       theme: "system",
     });
 

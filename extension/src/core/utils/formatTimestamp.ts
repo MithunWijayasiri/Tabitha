@@ -1,4 +1,4 @@
-// Fixed locale: the title is stored as text and travels with .tab exports.
+// Fixed locale: the title is stored as text and travels with backup files.
 const format = new Intl.DateTimeFormat("en-GB", {
   day: "2-digit",
   month: "short",

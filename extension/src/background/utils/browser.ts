@@ -2,7 +2,6 @@ import browser from "webextension-polyfill";
 import type { BrowserWindow, Session, BrowserTab } from "@/core/types";
 import { isFirefox } from "@/core/constants/shared";
 import { log } from "@/core/utils/log";
-import { decodeFavIcon } from "@/core/utils/decodeFavIcon";
 import { encodeDiscardedUrl } from "@/core/utils/discardedUrl";
 import {
   partitionRestorableWindows,
@@ -174,7 +173,7 @@ export async function createTab(
       ? encodeDiscardedUrl({
           url,
           title,
-          icon: favIconUrl && decodeFavIcon(favIconUrl),
+          icon: favIconUrl,
         })
       : url;
 

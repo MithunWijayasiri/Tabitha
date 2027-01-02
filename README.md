@@ -18,7 +18,7 @@ Tabitha saves your open tabs so you can close them without losing them. Name the
 - Restore a whole session, one window, or one tab
 - Search session names and tab titles together
 - Limit what gets saved with [match patterns](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Match_patterns)
-- Import and export as `.tab` or `.tab.json`
+- Import and export sessions and tag colours as one `.json` file
 - Light and dark themes
 - Chrome, Firefox, Edge, and Opera
 

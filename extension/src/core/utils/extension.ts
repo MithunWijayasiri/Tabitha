@@ -6,7 +6,6 @@ import {
   isFirefox,
   baseUrl,
 } from "@constants/shared";
-import { decodeFavIcon } from "@/core/utils/decodeFavIcon";
 
 export function isExtensionViewed() {
   return document.visibilityState === "visible";
@@ -70,8 +69,6 @@ export function getFavIcon(
   favIconUrl: string | undefined,
 ) {
   if (!url) return null;
-
-  if (favIconUrl) favIconUrl = decodeFavIcon(favIconUrl);
 
   if (
     (isFirefox || url.startsWith("http")) &&
