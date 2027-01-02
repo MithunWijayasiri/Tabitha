@@ -2,7 +2,7 @@
 
 Guide to what the code does not show. Look up stack, scripts and structure in the code.
 
-- `extension/`: browser extension for saving and restoring tab sessions, Chromium + Firefox. `sites/`: landing page, separate npm project. Run commands from the folder being changed.
+- npm workspaces at root (`extension/`, `sites/`): `lint` and `format` run at root; `extension/` builds the browser extension (Chromium + Firefox), `sites/` builds the landing page.
 - Paths here and in `.claude/rules/` are relative to `extension/`, except `.claude/`, `.github/`, `docs/`, `sites/` and rule `paths:` globs (from repo root).
 - `.claude/rules/` load by path. Change contradicts or extends a rule or this file → update it in the same change. Add only what the code cannot show.
 

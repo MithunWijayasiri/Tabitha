@@ -1,0 +1,44 @@
+{
+  "name": "tabitha-workspace",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "workspaces": [
+    "extension",
+    "sites"
+  ],
+  "engines": {
+    "node": "^22.23.4"
+  },
+  "scripts": {
+    "build": "npm run build -w tabitha",
+    "build:ff": "npm run build:ff -w tabitha",
+    "build:site": "npm run build -w tabitha-site",
+    "check": "npm run check -w tabitha && npm run check -w tabitha-site",
+    "format": "prettier --write . \"!**/*.md\" --ignore-path .gitignore",
+    "lint": "prettier --check . \"!**/*.md\" --ignore-path .gitignore && eslint extension .claude",
+    "test": "npm run test -w tabitha",
+    "test:coverage": "npm run test:coverage -w tabitha"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-svelte": "^3.24.1",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.79.0"
+  },
+  "prettier": {
+    "plugins": [
+      "prettier-plugin-svelte"
+    ],
+    "printWidth": 80,
+    "semi": true,
+    "singleQuote": false,
+    "trailingComma": "all"
+  }
+}

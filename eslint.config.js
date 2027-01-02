@@ -59,7 +59,6 @@ const noStoreWrite = {
 };
 
 export default tseslint.config(
-  // `**/`: `npm run lint` runs from the repo root, editors from here.
   { ignores: ["**/dist/", "**/node_modules/", "**/test-results/"] },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,

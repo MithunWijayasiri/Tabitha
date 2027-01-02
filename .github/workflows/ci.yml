@@ -38,7 +38,7 @@ jobs:
           while IFS= read -r file; do
             case "$file" in
               # Neither suite reads these. `*` also matches `/`.
-              sites/* | docs/* | .claude/* | *.md | LICENSE | .gitattributes | .gitignore) ;;
+              sites/* | docs/* | .claude/* | *.md | LICENSE | .gitattributes | .gitignore | eslint.config.js) ;;
               .github/assets/* | .github/ISSUE_TEMPLATE/* | .github/codecov.yml | .github/dependabot.yml | .github/workflows/pages.yml | .github/workflows/release.yml) ;;
               extension/tests/chrome/*) chrome=true ;;
               extension/tests/firefox/*) firefox=true ;;
@@ -51,10 +51,6 @@ jobs:
   verify:
     runs-on: ubuntu-latest
 
-    defaults:
-      run:
-        working-directory: extension
-
     steps:
       - uses: actions/checkout@v7
         with:
@@ -64,20 +60,20 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: extension/package.json
+          node-version-file: package.json
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - run: npm ci
 
       - name: Type-check
-        run: npm run check
+        run: npm run check -w tabitha
 
       - name: Lint
         run: npm run lint
 
       - name: Test
-        run: npm run test:coverage
+        run: npm run test:coverage -w tabitha
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
@@ -91,10 +87,10 @@ jobs:
       # between Chromium and Firefox, so a green Chromium build proves nothing
       # about the Gecko path.
       - name: Build (Chromium)
-        run: npm run build
+        run: npm run build -w tabitha
 
       - name: Build (Firefox)
-        run: npm run build:ff
+        run: npm run build:ff -w tabitha
 
   e2e-chrome:
     name: E2E Chrome
@@ -114,11 +110,12 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: extension/package.json
+          node-version-file: package.json
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - run: npm ci
+        working-directory: .
       - run: npx playwright install --with-deps chromium
 
       - name: Build and run E2E
@@ -142,11 +139,12 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: extension/package.json
+          node-version-file: package.json
           cache: npm
-          cache-dependency-path: extension/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - run: npm ci
+        working-directory: .
 
       # Uses the Firefox preinstalled on the runner.
       - name: Build and run E2E
@@ -155,10 +153,6 @@ jobs:
   site:
     runs-on: ubuntu-latest
 
-    defaults:
-      run:
-        working-directory: sites
-
     steps:
       - uses: actions/checkout@v7
         with:
@@ -166,13 +160,13 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: extension/package.json
+          node-version-file: package.json
           cache: npm
-          cache-dependency-path: sites/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - run: npm ci
 
       - name: Type-check and build
-        run: npm run build
+        run: npm run build -w tabitha-site
         env:
           GITHUB_TOKEN: ${{ github.token }}
