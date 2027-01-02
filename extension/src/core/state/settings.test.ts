@@ -37,14 +37,13 @@ vi.mock("@/core/utils", async () => ({
 
 const { settings } = await import("./settings");
 state.settings = settings;
+const onChanged = local.onChanged.addListener.mock.calls[0]![0];
 
 beforeEach(() => settings.init());
 
 describe("reset", () => {
   it("drops added tags", () => {
     addTag("Work");
-
-    const onChanged = local.onChanged.addListener.mock.calls[0]![0];
 
     onChanged({ "tabitha.tags": { oldValue: get(settings).tags } });
 
