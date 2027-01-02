@@ -58,6 +58,19 @@ describe("exportBackup", () => {
     expect(anchor.download).toMatch(/^tabitha-backup-\d{4}-\d\d-\d\d\.json$/);
   });
 
+  it("reports unreadable settings and downloads nothing", async () => {
+    store(1);
+    vi.spyOn(settings, "init").mockRejectedValueOnce(new Error("no storage"));
+
+    await exportBackup();
+
+    expect(notification.error).toHaveBeenCalledWith(
+      "Export failed",
+      "no storage",
+    );
+    expect(click).not.toHaveBeenCalled();
+  });
+
   it("warns when unreadable records were left out", async () => {
     store(3);
 

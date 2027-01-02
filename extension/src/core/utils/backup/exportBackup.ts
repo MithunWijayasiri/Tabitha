@@ -23,6 +23,8 @@ export async function exportBackup() {
     sessions = await Promise.all(
       summaries.map((summary) => sessionStore.hydrate(summary)),
     );
+
+    await settings.init(); // tags come from storage - never from the defaults
   } catch (error) {
     notification.error("Export failed", (error as Error).message);
 
@@ -37,8 +39,6 @@ export async function exportBackup() {
 
   // Swedish dates are written YYYY-MM-DD, in local time.
   const fileName = `${EXT_NAME.toLowerCase()}-backup-${date.toLocaleDateString("sv-SE")}.json`;
-
-  await settings.init(); // tags come from storage - never from the defaults
 
   const payload = JSON.stringify({
     tabitha: BACKUP_VERSION,
