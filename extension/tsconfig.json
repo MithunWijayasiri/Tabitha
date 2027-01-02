@@ -13,6 +13,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@constants/*": ["./src/core/constants/*"],
+      "@styles": ["./src/core/styles/index.ts"],
       "@styles/*": ["./src/core/styles/*"],
       "@utils/*": ["./src/core/utils/*"]
     },
