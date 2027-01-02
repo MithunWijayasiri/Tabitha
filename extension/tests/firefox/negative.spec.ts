@@ -227,7 +227,16 @@ test("bad and repeated imports add nothing", async ({ app }, testInfo) => {
   };
 
   const corrupt = file("corrupt.json", "{ not json");
-  const newer = file("newer.json", '{"tabitha":3,"sessions":[],"tags":{}}');
+  const badTab = file(
+    "bad-tab.json",
+    JSON.stringify({
+      tabitha: 2,
+      tags: {},
+      sessions: [
+        { id: "a", title: "b", dateSaved: 1, windows: [{ tabs: [null] }] },
+      ],
+    }),
+  );
   const valid = file(
     "valid.json",
     JSON.stringify({
@@ -255,7 +264,7 @@ test("bad and repeated imports add nothing", async ({ app }, testInfo) => {
 
   await app.find(exportButton);
 
-  for (const bad of [corrupt, newer]) {
+  for (const bad of [corrupt, badTab]) {
     await choose(bad);
     await expect.poll(() => alerts(app)).toContain("not a Tabitha backup");
 

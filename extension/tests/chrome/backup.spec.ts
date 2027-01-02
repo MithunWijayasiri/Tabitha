@@ -110,21 +110,31 @@ test("rejects files that are not backups and adds nothing", async ({
 
   const alert = view.getByRole("alert");
 
+  // Valid until something is replaced.
+  const backup = (file: object, session: object = {}) =>
+    JSON.stringify({
+      tabitha: 2,
+      tags: {},
+      sessions: [
+        {
+          id: "a",
+          title: "b",
+          dateSaved: 1,
+          windows: [{ tabs: [{ url: "https://example.com" }] }],
+          ...session,
+        },
+      ],
+      ...file,
+    });
+
   for (const [name, content] of [
     ["notes.txt", "notes"],
     ["garbage.json", "{ not json"],
-    [
-      "newer-version.json",
-      '{"tabitha":3,"sessions":[{"id":"a","title":"b","windows":[]}],"tags":{}}',
-    ],
-    [
-      "no-windows.json",
-      '{"tabitha":2,"sessions":[{"id":"a","title":"b"}],"tags":{}}',
-    ],
-    [
-      "bad-tags.json",
-      '{"tabitha":2,"sessions":[{"id":"a","title":"b","windows":[]}],"tags":{"Work":"red"}}',
-    ],
+    ["newer-version.json", backup({ tabitha: 3 })],
+    ["bad-tags.json", backup({ tags: { Work: "red" } })],
+    ["no-windows.json", backup({}, { windows: undefined })],
+    ["no-date.json", backup({}, { dateSaved: undefined })],
+    ["bad-tab.json", backup({}, { windows: [{ tabs: [null] }] })],
   ] as const) {
     await view.getByLabel("Import sessions").setInputFiles({
       name,

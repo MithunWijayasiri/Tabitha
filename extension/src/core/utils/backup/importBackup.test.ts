@@ -26,7 +26,14 @@ const { notification, sessions, settings, changeSetting, tags } = vi.hoisted(
 
 vi.mock("@/core/state", () => ({ notification, sessions, settings }));
 
-const saved = [{ id: "a", title: "A", windows: [] }];
+const saved = [
+  {
+    id: "a",
+    title: "A",
+    dateSaved: 1,
+    windows: [{ tabs: [{ url: "https://a.b" }] }],
+  },
+];
 
 const fileEvent = (content: unknown) =>
   ({
@@ -74,7 +81,9 @@ describe("importBackup", () => {
       fileEvent({ tabitha: 2, sessions: saved, tags: { Work: 28, Home: 150 } }),
     );
 
-    expect(sessions.addBackup).toHaveBeenCalledWith(saved);
+    expect(sessions.addBackup).toHaveBeenCalledWith([
+      expect.objectContaining(saved[0]!),
+    ]);
     expect(changeSetting).toHaveBeenCalledWith("tags", { Work: 5, Home: 150 });
   });
 
