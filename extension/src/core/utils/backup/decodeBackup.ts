@@ -38,16 +38,13 @@ export function decodeBackup(text: string): Backup | null {
     return null;
   }
 
-  // Version 1 (up to v0.2.1) has no tags.
-  const tags = file?.tabitha === 1 ? {} : file?.tags;
-
   if (
-    (file?.tabitha !== 1 && file?.tabitha !== BACKUP_VERSION) ||
+    file?.tabitha !== BACKUP_VERSION ||
     !Array.isArray(file.sessions) ||
     !file.sessions.every(isSession) ||
-    !isTags(tags)
+    !isTags(file.tags)
   )
     return null;
 
-  return { sessions: file.sessions, tags };
+  return { sessions: file.sessions, tags: file.tags };
 }

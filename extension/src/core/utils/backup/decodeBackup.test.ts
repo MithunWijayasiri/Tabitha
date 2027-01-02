@@ -21,15 +21,9 @@ describe("decodeBackup", () => {
     ).toEqual({ sessions, tags });
   });
 
-  it("reads a version 1 file, which has no tags", () => {
-    expect(decodeBackup(JSON.stringify({ tabitha: 1, sessions }))).toEqual({
-      sessions,
-      tags: {},
-    });
-  });
-
   for (const [name, file] of [
     ["no version", { sessions, tags }],
+    ["an older version", { tabitha: 1, sessions, tags }],
     ["a newer version", { tabitha: 3, sessions, tags }],
     ["no sessions", { tabitha: 2, tags }],
     [
