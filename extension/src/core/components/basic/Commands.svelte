@@ -13,7 +13,7 @@
 
   const busy = sessions.busy;
 
-  let confirmOpen = false;
+  let confirmOpen: boolean;
 
   $: confirmOpen = !!$confirmRequest;
 

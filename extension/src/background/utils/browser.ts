@@ -123,7 +123,7 @@ export async function restoreSessionIntoWindow(
   windowId: number,
   discarded?: boolean,
 ): Promise<RestoreIntoWindowResult> {
-  let targetIncognito = false;
+  let targetIncognito: boolean;
 
   try {
     const target = await browser.windows.get(windowId);
