@@ -62,10 +62,10 @@
       <p class="facts flex-wrap">
         <span>{current ? "Open now" : `Saved ${savedAt}`}</span>
         <span class="sep">&middot;</span>
-        <span
-          >{$session.windows.length}
-          {$session.windows.length === 1 ? "window" : "windows"}</span
-        >
+        <span>
+          {$session.windows.length}
+          {$session.windows.length === 1 ? "window" : "windows"}
+        </span>
         <span class="sep">&middot;</span>
         {#if query}
           <span class="font-medium text-accent">
@@ -73,17 +73,19 @@
             {$session.tabsNumber === 1 ? "tab" : "tabs"} match
           </span>
         {:else}
-          <span
-            >{$session.tabsNumber}
-            {$session.tabsNumber === 1 ? "tab" : "tabs"}</span
-          >
+          <span>
+            {$session.tabsNumber}
+            {$session.tabsNumber === 1 ? "tab" : "tabs"}
+          </span>
         {/if}
         {#if $session.tag}
           <span class="sep">&middot;</span>
           <span
             class="tag-color rounded-sm px-1 py-0.5 uppercase tracking-[0.12em]"
-            style:--tag-hue={$settings.tags[$session.tag]}>{$session.tag}</span
+            style:--tag-hue={$settings.tags[$session.tag]}
           >
+            {$session.tag}
+          </span>
         {/if}
       </p>
     </div>

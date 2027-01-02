@@ -27,6 +27,8 @@
     type="button"
     {disabled}
     class="rounded bg-danger px-4 py-1.5 text-xs font-semibold text-danger-content hover:bg-danger-focus disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-faint"
-    on:click={() => dispatch("confirm")}>{confirmLabel}</button
+    on:click={() => dispatch("confirm")}
   >
+    {confirmLabel}
+  </button>
 </Modal>

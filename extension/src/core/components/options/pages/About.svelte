@@ -16,8 +16,9 @@
     <Row title="Build">
       <span
         class="rounded border border-ochre/40 bg-ochre/10 px-2 py-1 font-mono text-sm font-semibold text-ochre"
-        >{EXT_MODE}</span
       >
+        {EXT_MODE}
+      </span>
     </Row>
   {/if}
 

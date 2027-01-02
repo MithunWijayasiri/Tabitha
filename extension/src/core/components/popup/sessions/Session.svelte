@@ -114,23 +114,24 @@
       </h2>
 
       <span class="facts mt-1.5">
-        <span
-          >{session?.windowsNumber}
-          {session?.windowsNumber === 1 ? "window" : "windows"}</span
-        >
+        <span>
+          {session?.windowsNumber}
+          {session?.windowsNumber === 1 ? "window" : "windows"}
+        </span>
         <span class="sep">&middot;</span>
-        <span
-          >{session?.tabsNumber}
-          {session?.tabsNumber === 1 ? "tab" : "tabs"}</span
-        >
+        <span>
+          {session?.tabsNumber}
+          {session?.tabsNumber === 1 ? "tab" : "tabs"}
+        </span>
         {#if session?.dateSaved}
           <span class="sep">&middot;</span>
           <span>{getRelativeTime(session.dateSaved)}</span>
         {/if}
         {#if session.tag}
           <span class="sep">&middot;</span>
-          <span class="truncate uppercase tracking-[0.12em]">{session.tag}</span
-          >
+          <span class="truncate uppercase tracking-[0.12em]">
+            {session.tag}
+          </span>
         {/if}
       </span>
 
